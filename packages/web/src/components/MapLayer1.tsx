@@ -688,8 +688,8 @@ export const MapLayer1: React.FC<MapLayer1Props> = ({
               transform={`translate(${x}, ${y})`}
               onClick={tratarCliqueModulos}
               style={{ cursor: 'pointer' }}
-              title="Clique para expandir a Camada 3 (Detalhes dos Módulos Internos)"
             >
+              <title>Clique para expandir a Camada 3 (Detalhes dos Módulos Internos)</title>
               <rect
                 x="-65"
                 y="-35"

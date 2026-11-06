@@ -126,6 +126,7 @@ export interface EntradaCatalogoInfo {
     hosts?: string[];
     chaves?: string[];
   };
+  teste?: any;
   alternativas?: string[];
   verificadoEm?: string;
   fontes?: string[];

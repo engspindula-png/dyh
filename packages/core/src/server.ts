@@ -106,7 +106,8 @@ export async function iniciarServidor(options: ServidorOptions = {}): Promise<Se
     }
 
     const parsedUrl = new URL(req.url || '/', `http://${host}:${porta}`);
-    const pathname = parsedUrl.pathname;
+    const rawPathname = parsedUrl.pathname;
+    const pathname = rawPathname.length > 1 && rawPathname.endsWith('/') ? rawPathname.slice(0, -1) : rawPathname;
 
     try {
       // Rota POST /api/testar (Executa testes de conexão conforme Seção 7)
@@ -243,7 +244,19 @@ export async function iniciarServidor(options: ServidorOptions = {}): Promise<Se
 
       // 404 para outras rotas
       res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
-      res.end(JSON.stringify({ erro: 'Rota não encontrada.', rotasDisponiveis: ['/health', '/api/fichas', '/api/fichas/:nome'] }));
+      res.end(
+        JSON.stringify({
+          erro: 'Rota não encontrada.',
+          rotasDisponiveis: [
+            '/health',
+            '/api/fichas',
+            '/api/fichas/:nome',
+            '/api/testar',
+            '/api/estado/:chave',
+            '/api/catalogo',
+          ],
+        })
+      );
     } catch (err: unknown) {
       console.error('[Servidor StackAtlas] Erro na requisição:', err);
       res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });

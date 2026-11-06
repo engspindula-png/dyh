@@ -11,7 +11,7 @@
     "dev": "node scripts/dev.js",
     "build": "npm run --workspaces --if-present build",
     "test": "npm run --workspaces --if-present test",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc -p packages/core/tsconfig.json --noEmit && tsc -p packages/web/tsconfig.json --noEmit",
     "stackatlas": "node ./packages/core/bin/stackatlas.js"
   },
   "devDependencies": {
