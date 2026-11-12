@@ -4,7 +4,7 @@ categoria: hospedagem
 subcategoria: jamstack-edge
 site: https://pages.cloudflare.com
 cadastro: https://dash.cloudflare.com/sign-up
-icone: cloudflare
+icone: cloudflarepages
 sinais:
   configuracao:
     - wrangler.toml

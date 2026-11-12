@@ -126,3 +126,87 @@ export async function obterCatalogo(): Promise<EntradaCatalogoInfo[]> {
   return CATALOGO_FALLBACK;
 }
 
+export interface RespostaAnaliseApi {
+  sucesso: boolean;
+  mensagem: string;
+  arquivo: string;
+  caminhoFicha: string;
+  dono: string;
+  nomeRepo: string;
+  commit: string;
+  ficha: Ficha;
+}
+
+/**
+ * Solicita ao servidor local a análise de um repositório (Git remoto ou pasta local).
+ */
+export async function analisarRepositorioApi(
+  urlOuCaminho: string,
+  token?: string,
+  timeoutMs?: number
+): Promise<RespostaAnaliseApi> {
+  const payload = {
+    urlOuCaminho,
+    token: token || undefined,
+    timeoutMs: timeoutMs || undefined,
+  };
+
+  let res = await fetch(`${API_BASE}/analisar`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    res = await fetch(`${DIRECT_BACKEND}/analisar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  }
+
+  if (!res.ok) {
+    let detalhe = '';
+    try {
+      const errJson = await res.json();
+      detalhe = errJson.erro || '';
+    } catch {
+      detalhe = res.statusText;
+    }
+    throw new Error(detalhe || `Falha na análise: ${res.status}`);
+  }
+
+  return await res.json();
+}
+
+/**
+ * Exclui uma ficha específica do servidor local.
+ */
+export async function excluirFichaApi(
+  nomeArquivo: string
+): Promise<{ sucesso: boolean; mensagem: string }> {
+  let res = await fetch(`${API_BASE}/fichas/${encodeURIComponent(nomeArquivo)}`, {
+    method: 'DELETE',
+  });
+
+  if (!res.ok) {
+    res = await fetch(`${DIRECT_BACKEND}/fichas/${encodeURIComponent(nomeArquivo)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  if (!res.ok) {
+    let detalhe = '';
+    try {
+      const errJson = await res.json();
+      detalhe = errJson.erro || '';
+    } catch {
+      detalhe = res.statusText;
+    }
+    throw new Error(detalhe || `Erro ao excluir ficha: ${res.status}`);
+  }
+
+  return await res.json();
+}
+
+

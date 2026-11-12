@@ -487,7 +487,7 @@ export const CATALOGO_FALLBACK: EntradaCatalogoInfo[] = [
     "subcategoria": "transacional",
     "site": "https://aws.amazon.com/ses/",
     "cadastro": "https://portal.aws.amazon.com/signup",
-    "icone": "amazonses",
+    "icone": "amazonaws",
     "sinais": {
       "configuracao": [],
       "dependencias": [

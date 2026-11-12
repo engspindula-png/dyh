@@ -38,16 +38,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
   // CAMADA 2: Detalhes do Serviço Focado
   // ==========================================
   if (servicoFocado) {
-    const icone = obterIconeServico(servicoFocado.id || servicoFocado.nome);
-    const ehCerto = servicoFocado.confianca === 'certo';
-    const teste = servicoFocado.id ? testesEstado[servicoFocado.id] : undefined;
-
     // Obtém entrada correspondente no catálogo
     const entradaCat = catalogo.find(
       (c) =>
         c.id.toLowerCase() === (servicoFocado.id || '').toLowerCase() ||
         c.nome.toLowerCase() === servicoFocado.nome.toLowerCase()
     );
+    const icone = obterIconeServico(servicoFocado.id || servicoFocado.nome, entradaCat?.icone);
+    const ehCerto = servicoFocado.confianca === 'certo';
+    const teste = servicoFocado.id ? testesEstado[servicoFocado.id] : undefined;
 
     // Valida se o serviço é obsoleto
     const statusObs = verificarServicoObsoleto(servicoFocado, ficha.alertas, catalogo);
@@ -360,7 +359,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {ficha.servicos.length === 0 ? (
-          <p className="empty-hint">Nenhum serviço catalogado nesta ficha.</p>
+          <div style={{ backgroundColor: 'rgba(0,0,0,0.25)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <p className="empty-hint" style={{ margin: 0 }}>
+              Nenhum serviço externo do Catálogo v1 (ex: Supabase, Turso, Stripe, Anthropic) foi identificado nas dependências diretas deste projeto.
+            </p>
+            {ficha.naoIdentificados && ficha.naoIdentificados.length > 0 && (
+              <p style={{ fontSize: '11.5px', color: '#c4b5fd', margin: 0, lineHeight: '1.4' }}>
+                ✓ <strong>{ficha.naoIdentificados.length} tecnologias</strong> foram detectadas no repositório. Clique no nó <strong>Módulos Internos</strong> no mapa para visualizá-las.
+              </p>
+            )}
+          </div>
         ) : (
           <div className="servicos-lista">
             {ficha.servicos.map((s: ServicoFicha, idx: number) => {

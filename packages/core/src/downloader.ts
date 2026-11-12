@@ -58,12 +58,14 @@ export function injetarTokenGitHub(
  * Remove diretório de forma segura no Windows e POSIX.
  */
 export async function removeDirectory(dirPath: string): Promise<void> {
+  // Pausa breve para liberar locks de arquivos no Windows
+  await new Promise((resolve) => setTimeout(resolve, 400));
   try {
     await fs.rm(dirPath, {
       recursive: true,
       force: true,
-      maxRetries: 5,
-      retryDelay: 200,
+      maxRetries: 10,
+      retryDelay: 500,
     });
   } catch (error) {
     console.error(`Falha ao remover pasta temporária ${dirPath}:`, error);
@@ -87,14 +89,14 @@ export async function cloneShallowRepo(
   const tokenEfetivo = (options.token || process.env.GITHUB_TOKEN || '').trim();
   const { urlClone } = injetarTokenGitHub(repoUrl, tokenEfetivo);
 
-  const cloneArgs = ['clone', '--depth', '1'];
+  const cloneArgs = ['clone', '--depth', '1', '--single-branch'];
   if (options.branch) {
     cloneArgs.push('--branch', options.branch);
   }
   cloneArgs.push(urlClone, tempDir);
 
   const execOptions = {
-    timeout: options.timeoutMs ?? 60_000,
+    timeout: options.timeoutMs ?? 300_000,
     windowsHide: true,
   };
 

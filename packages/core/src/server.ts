@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { obterDiretorioFichasPadrao } from './fichaRecorder.js';
 import { carregarCatalogo, resolverDiretorioCatalogo } from './matcher.js';
+import { executarAnalise } from './cli.js';
 import {
   testarServico,
   gravarEstadoLocal,
@@ -96,7 +97,7 @@ export async function iniciarServidor(options: ServidorOptions = {}): Promise<Se
   const server = http.createServer(async (req, res) => {
     // Configura cabeçalhos CORS e JSON
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
     if (req.method === 'OPTIONS') {
@@ -110,6 +111,63 @@ export async function iniciarServidor(options: ServidorOptions = {}): Promise<Se
     const pathname = rawPathname.length > 1 && rawPathname.endsWith('/') ? rawPathname.slice(0, -1) : rawPathname;
 
     try {
+      // Rota POST /api/analisar (Executa análise de repositório sob demanda)
+      if (req.method === 'POST' && pathname === '/api/analisar') {
+        let corpoRaw = '';
+        for await (const chunk of req) {
+          corpoRaw += chunk;
+        }
+
+        let payload: { urlOuCaminho?: string; token?: string; timeoutMs?: number } = {};
+        try {
+          payload = corpoRaw ? JSON.parse(corpoRaw) : {};
+        } catch {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ erro: 'JSON inválido no corpo da requisição.' }));
+          return;
+        }
+
+        const urlOuCaminho = (payload.urlOuCaminho || '').trim();
+        if (!urlOuCaminho) {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ erro: 'Informe o caminho local ou a URL do GitHub para análise.' }));
+          return;
+        }
+
+        try {
+          console.log(`[POST /api/analisar] Iniciando análise de: ${urlOuCaminho}`);
+          const resultado = await executarAnalise(urlOuCaminho, {
+            token: payload.token,
+            timeoutMs: payload.timeoutMs || 300_000,
+          });
+
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(
+            JSON.stringify(
+              {
+                sucesso: true,
+                mensagem: 'Análise concluída com sucesso.',
+                arquivo: resultado.arquivo,
+                caminhoFicha: resultado.caminhoFicha,
+                dono: resultado.dono,
+                nomeRepo: resultado.nomeRepo,
+                commit: resultado.commit,
+                ficha: resultado.ficha,
+              },
+              null,
+              2
+            )
+          );
+          return;
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : 'Falha ao processar análise do repositório.';
+          console.error('[POST /api/analisar] Erro na análise:', msg);
+          res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ erro: msg }));
+          return;
+        }
+      }
+
       // Rota POST /api/testar (Executa testes de conexão conforme Seção 7)
       if (req.method === 'POST' && pathname === '/api/testar') {
         let corpoRaw = '';
@@ -218,8 +276,43 @@ export async function iniciarServidor(options: ServidorOptions = {}): Promise<Se
         return;
       }
 
+      // Rota DELETE /api/fichas/:nome (apaga uma ficha e seu estado associado)
+      if (req.method === 'DELETE' && pathname.startsWith('/api/fichas/')) {
+        const nomeArquivoRaw = pathname.replace('/api/fichas/', '');
+        const nomeArquivo = path.basename(nomeArquivoRaw);
+        if (!nomeArquivo.endsWith('.json')) {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ erro: 'O arquivo informado deve ser um JSON válido.' }));
+          return;
+        }
+
+        const caminhoArquivo = path.join(dirFichas, nomeArquivo);
+        try {
+          await fs.unlink(caminhoArquivo);
+          console.log(`[DELETE /api/fichas] Ficha excluída: ${caminhoArquivo}`);
+
+          // Se houver arquivo de estado correspondente em ~/.stackatlas/estado/, remove também
+          const dirEstado = path.join(path.dirname(dirFichas), 'estado');
+          const caminhoEstado = path.join(dirEstado, nomeArquivo);
+          try {
+            await fs.unlink(caminhoEstado);
+            console.log(`[DELETE /api/fichas] Estado associado excluído: ${caminhoEstado}`);
+          } catch {
+            // Ignora se não existir arquivo de estado
+          }
+
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ sucesso: true, mensagem: `Ficha ${nomeArquivo} excluída com sucesso.` }));
+          return;
+        } catch {
+          res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ erro: `Ficha não encontrada: ${nomeArquivo}` }));
+          return;
+        }
+      }
+
       // Rota GET /api/fichas/:nome (busca uma ficha específica pelo nome do arquivo)
-      if (pathname.startsWith('/api/fichas/')) {
+      if (req.method === 'GET' && pathname.startsWith('/api/fichas/')) {
         const nomeArquivoRaw = pathname.replace('/api/fichas/', '');
         // Higienização contra Path Traversal
         const nomeArquivo = path.basename(nomeArquivoRaw);
@@ -248,12 +341,13 @@ export async function iniciarServidor(options: ServidorOptions = {}): Promise<Se
         JSON.stringify({
           erro: 'Rota não encontrada.',
           rotasDisponiveis: [
-            '/health',
-            '/api/fichas',
-            '/api/fichas/:nome',
-            '/api/testar',
-            '/api/estado/:chave',
-            '/api/catalogo',
+            '/health (GET)',
+            '/api/fichas (GET)',
+            '/api/fichas/:nome (GET, DELETE)',
+            '/api/analisar (POST)',
+            '/api/testar (POST)',
+            '/api/estado/:chave (GET)',
+            '/api/catalogo (GET)',
           ],
         })
       );

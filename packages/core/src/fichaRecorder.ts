@@ -195,7 +195,7 @@ export function gerarNomeArquivoFicha(dono: string, nomeRepo: string, commitHash
 export async function gravarFicha(
   ficha: Ficha,
   options: GravarFichaOptions & { dono?: string; nomeRepo?: string } = {}
-): Promise<{ caminho: string; ficha: Ficha; conteudoJson: string }> {
+): Promise<{ caminho: string; arquivo: string; ficha: Ficha; conteudoJson: string }> {
   // 1. Validação com Zod
   const fichaValidada = FichaSchema.parse(ficha);
 
@@ -221,6 +221,7 @@ export async function gravarFicha(
 
   return {
     caminho: caminhoCompleto,
+    arquivo: nomeArquivo,
     ficha: fichaValidada,
     conteudoJson,
   };

@@ -44,15 +44,45 @@ async function obterGitInfoLocal(repoPath: string): Promise<{ commit: string; br
   }
 }
 
-export async function executarAnalise(alvo: string, catalogDir?: string): Promise<{ caminhoFicha: string }> {
-  const resolvedCatalog = catalogDir || resolverDiretorioCatalogo();
+export interface ExecutarAnaliseOptions {
+  catalogDir?: string;
+  token?: string;
+  timeoutMs?: number;
+}
+
+export interface ResultadoAnalise {
+  caminhoFicha: string;
+  arquivo: string;
+  dono: string;
+  nomeRepo: string;
+  commit: string;
+  ficha: any;
+}
+
+export async function executarAnalise(
+  alvo: string,
+  optionsOrCatalog?: string | ExecutarAnaliseOptions
+): Promise<ResultadoAnalise> {
+  const options: ExecutarAnaliseOptions =
+    typeof optionsOrCatalog === 'string'
+      ? { catalogDir: optionsOrCatalog }
+      : optionsOrCatalog || {};
+
+  const resolvedCatalog = options.catalogDir || resolverDiretorioCatalogo();
   const isGitRemote = alvo.startsWith('http://') || alvo.startsWith('https://') || alvo.startsWith('git@');
 
   if (isGitRemote) {
     console.log(`\n▶ Clonando repositório remoto: ${alvo}`);
-    return await withClonedRepo(alvo, async ({ dir, commit, branch }) => {
-      return await processarAnalise(dir, alvo, commit, branch, resolvedCatalog);
-    });
+    return await withClonedRepo(
+      alvo,
+      async ({ dir, commit, branch }) => {
+        return await processarAnalise(dir, alvo, commit, branch, resolvedCatalog);
+      },
+      {
+        token: options.token,
+        timeoutMs: options.timeoutMs,
+      }
+    );
   } else {
     const caminhoAbsoluto = path.resolve(alvo);
     console.log(`\n▶ Analisando diretório local: ${caminhoAbsoluto}`);
@@ -67,7 +97,7 @@ async function processarAnalise(
   commit: string,
   branch: string,
   catalogDir: string
-): Promise<{ caminhoFicha: string }> {
+): Promise<ResultadoAnalise> {
   console.log('[1/4] Detectando tecnologias e dependências (Specfy + Leitor Próprio)...');
   const detectorResult = await analyzeRepository(dirAlvo);
   console.log(`      Total detectado: ${detectorResult.tecnologias.length} tecnologias.`);
@@ -103,7 +133,14 @@ async function processarAnalise(
   console.log(`  Arquivo: ${gravado.caminho}`);
   console.log(`  Identificador: ${dono}/${nomeRepo}@${commit.slice(0, 7)}`);
 
-  return { caminhoFicha: gravado.caminho };
+  return {
+    caminhoFicha: gravado.caminho,
+    arquivo: gravado.arquivo || path.basename(gravado.caminho),
+    dono,
+    nomeRepo,
+    commit,
+    ficha: gravado.ficha,
+  };
 }
 
 export async function main(args: string[] = process.argv.slice(2)): Promise<void> {
@@ -127,8 +164,14 @@ Uso do StackAtlas CLI:
       console.error('Exemplo: stackatlas analisar fixtures/nextjs-subscription-payments');
       process.exit(1);
     }
+
+    const tokenIdx = args.indexOf('--token');
+    const token = tokenIdx !== -1 && args[tokenIdx + 1] ? args[tokenIdx + 1] : undefined;
+    const timeoutIdx = args.indexOf('--timeout');
+    const timeoutMs = timeoutIdx !== -1 && args[timeoutIdx + 1] ? parseInt(args[timeoutIdx + 1], 10) * 1000 : undefined;
+
     try {
-      await executarAnalise(alvo);
+      await executarAnalise(alvo, { token, timeoutMs });
     } catch (err) {
       console.error('Erro durante a análise:', err);
       process.exit(1);

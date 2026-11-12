@@ -4,7 +4,7 @@ categoria: armazenamento
 subcategoria: object-storage
 site: https://aws.amazon.com/s3/
 cadastro: https://portal.aws.amazon.com/signup
-icone: amazons3
+icone: amazonaws
 sinais:
   configuracao: []
   dependencias:

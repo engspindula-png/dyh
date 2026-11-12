@@ -265,6 +265,35 @@ export const MapLayer1: React.FC<MapLayer1Props> = ({
 
   return (
     <div className="map-layer-wrapper">
+      {servicosVisiveis.length === 0 && (
+        <div
+          style={{
+            position: 'absolute',
+            top: '16px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            backgroundColor: 'rgba(17, 24, 39, 0.95)',
+            border: '1px solid #374151',
+            borderRadius: '8px',
+            padding: '8px 16px',
+            fontSize: '12px',
+            color: '#cbd5e1',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            zIndex: 10,
+            boxShadow: '0 4px 12px rgba(0,0,0,0.4)',
+            pointerEvents: 'none',
+          }}
+        >
+          <span>ℹ️</span>
+          <span>
+            {ficha.naoIdentificados && ficha.naoIdentificados.length > 0
+              ? `${ficha.naoIdentificados.length} tecnologias detectadas (clique no nó roxo "Módulos Internos" para ver os pacotes). Nenhum serviço SaaS/PaaS catalogado na v1.`
+              : 'Nenhum serviço ou dependência externa catalogada identificado neste projeto.'}
+          </span>
+        </div>
+      )}
       <svg
         className="map-svg"
         viewBox="0 0 900 600"
@@ -550,7 +579,12 @@ export const MapLayer1: React.FC<MapLayer1Props> = ({
           const x = cx + raio * Math.cos(angulo);
           const y = cy + raio * Math.sin(angulo);
 
-          const icone = obterIconeServico(s.id || s.nome);
+          const entradaCat = catalogo.find(
+            (c) =>
+              c.id.toLowerCase() === (s.id || '').toLowerCase() ||
+              c.nome.toLowerCase() === s.nome.toLowerCase()
+          );
+          const icone = obterIconeServico(s.id || s.nome, entradaCat?.icone);
           const ehCerto = s.confianca === 'certo';
           const ehObsoleto = item.obsoleto;
           const corBorda = ehObsoleto ? '#ef4444' : (ehCerto ? '#10b981' : '#f59e0b');
