@@ -132,6 +132,7 @@ export const MapLayer1: React.FC<MapLayer1Props> = ({
   const [servicoHover, setServicoHover] = useState<string | null>(null);
   const [conexaoAtiva, setConexaoAtiva] = useState<ConexaoDetalheInfo | null>(null);
   const [modalModulosAberto, setModalModulosAberto] = useState<boolean>(false);
+  const [isExpandedLayout, setIsExpandedLayout] = useState<boolean>(false);
 
   const cx = 450;
   const cy = 300;
@@ -194,32 +195,6 @@ export const MapLayer1: React.FC<MapLayer1Props> = ({
     servicosVisiveis = selecionados;
   }
 
-  // Verifica se o nó de agrupamento deve ser renderizado
-  const temNoAgrupado = servicosAgrupados.length > 0 || (ficha.modulosInternos && ficha.modulosInternos > 0) || (ficha.naoIdentificados && ficha.naoIdentificados.length > 0);
-  const totalNosNoAnel = servicosVisiveis.length + (temNoAgrupado ? 1 : 0);
-
-  // Alerta interno: se houver alerta nos módulos internos ou alertas de tecnologia não catalogada
-  const alertaModuloInterno = alertas.some((a) => a.tipo === 'obsoleto' && !servicosVisiveis.some((sv) => sv.servico.id === a.servico));
-
-  const repoNome = ficha.repo.url.replace(/https?:\/\/github\.com\//, '').replace(/\.git$/, '');
-  const idOuNomeAtivo = servicoSelecionado?.id || servicoSelecionado?.nome || servicoHover;
-
-  // Handler para cliques nas conexões (Camada 4)
-  const tratarCliqueConexao = (detalhe: ConexaoDetalheInfo) => {
-    setConexaoAtiva(detalhe);
-    if (aoClicarConexao) {
-      aoClicarConexao(detalhe);
-    }
-  };
-
-  // Handler para abrir Camada 3 (Módulos Internos)
-  const tratarCliqueModulos = () => {
-    setModalModulosAberto(true);
-    if (aoClicarModulosInternos) {
-      aoClicarModulosInternos(servicosAgrupados.map((s) => s.servico));
-    }
-  };
-
   // Agrupamento para Monorepo na Camada 3:
   // Separa pacotes/serviços por pasta de origem (ex: packages/core, packages/web, apps/...)
   const subgruposMonorepo: Record<string, { servicos: ServicoFicha[]; tecnologias: string[] }> = {};
@@ -263,8 +238,65 @@ export const MapLayer1: React.FC<MapLayer1Props> = ({
     };
   }
 
+  const listaSubgrupos = Object.entries(subgruposMonorepo);
+  const totalSubgrupos = listaSubgrupos.length;
+
+  // Verifica se o nó de agrupamento deve ser renderizado
+  const temNoAgrupado = servicosAgrupados.length > 0 || (ficha.modulosInternos && ficha.modulosInternos > 0) || (ficha.naoIdentificados && ficha.naoIdentificados.length > 0);
+
+  // Layout Matemático do Grafo SVG:
+  // Se isExpandedLayout estiver ativo, os nós dos diretórios são distribuídos organicamente em novos slots e órbita
+  const totalSlots = isExpandedLayout
+    ? servicosVisiveis.length + totalSubgrupos
+    : servicosVisiveis.length + (temNoAgrupado ? 1 : 0);
+
+  const raioServicos = isExpandedLayout ? 220 : 230;
+  const raioDiretorios = 255;
+
+  // Alerta interno: se houver alerta nos módulos internos ou alertas de tecnologia não catalogada
+  const alertaModuloInterno = alertas.some((a) => a.tipo === 'obsoleto' && !servicosVisiveis.some((sv) => sv.servico.id === a.servico));
+
+  const repoNome = ficha.repo.url.replace(/https?:\/\/github\.com\//, '').replace(/\.git$/, '');
+  const idOuNomeAtivo = servicoSelecionado?.id || servicoSelecionado?.nome || servicoHover;
+
+  // Handler para cliques nas conexões (Camada 4)
+  const tratarCliqueConexao = (detalhe: ConexaoDetalheInfo) => {
+    setConexaoAtiva(detalhe);
+    if (aoClicarConexao) {
+      aoClicarConexao(detalhe);
+    }
+  };
+
+  // Handler para abrir Camada 3 (Módulos Internos)
+  const tratarCliqueModulos = () => {
+    setModalModulosAberto(true);
+    if (aoClicarModulosInternos) {
+      aoClicarModulosInternos(servicosAgrupados.map((s) => s.servico));
+    }
+  };
+
   return (
     <div className="map-layer-wrapper">
+      {/* 1. Controle de Expansão Orgânica dos Módulos Internos no Topo */}
+      {temNoAgrupado && (
+        <div className="map-toolbar">
+          <button
+            type="button"
+            className={`btn-expand-modules ${isExpandedLayout ? 'active' : ''}`}
+            onClick={() => setIsExpandedLayout((prev) => !prev)}
+            title={
+              isExpandedLayout
+                ? 'Recolher módulos internos em nó único'
+                : 'Expandir módulos internos diretamente no grafo SVG'
+            }
+          >
+            <span className="btn-icon">{isExpandedLayout ? '⤡' : '⤢'}</span>
+            <span>{isExpandedLayout ? 'Recolher Módulos' : 'Expandir Módulos Internos'}</span>
+            <span className="modules-count-pill">{totalSubgrupos}</span>
+          </button>
+        </div>
+      )}
+
       {servicosVisiveis.length === 0 && (
         <div
           style={{
@@ -289,7 +321,7 @@ export const MapLayer1: React.FC<MapLayer1Props> = ({
           <span>ℹ️</span>
           <span>
             {ficha.naoIdentificados && ficha.naoIdentificados.length > 0
-              ? `${ficha.naoIdentificados.length} tecnologias detectadas (clique no nó roxo "Módulos Internos" para ver os pacotes). Nenhum serviço SaaS/PaaS catalogado na v1.`
+              ? `${ficha.naoIdentificados.length} tecnologias detectadas (clique em "Expandir Módulos Internos" para ver os nós). Nenhum serviço SaaS/PaaS catalogado na v1.`
               : 'Nenhum serviço ou dependência externa catalogada identificado neste projeto.'}
           </span>
         </div>
@@ -361,23 +393,39 @@ export const MapLayer1: React.FC<MapLayer1Props> = ({
           </radialGradient>
         </defs>
 
-        {/* Círculo Guia da Órbita */}
+        {/* Círculo Guia da Órbita dos Serviços */}
         <circle
           cx={cx}
           cy={cy}
-          r={raio}
+          r={raioServicos}
           fill="none"
           stroke="#1f2937"
           strokeWidth="1.5"
           strokeDasharray="4,4"
+          className="orbit-circle"
         />
+
+        {/* Círculo Guia da Órbita Externa dos Módulos Expandidos */}
+        {isExpandedLayout && (
+          <circle
+            cx={cx}
+            cy={cy}
+            r={raioDiretorios}
+            fill="none"
+            stroke="#8b5cf6"
+            strokeWidth="1.2"
+            strokeDasharray="3,3"
+            opacity="0.3"
+            className="orbit-circle orbit-internal"
+          />
+        )}
 
         {/* 1. Conexões dos Serviços Visíveis (Camada 4: Clicáveis) */}
         {servicosVisiveis.map((item, index: number) => {
           const s = item.servico;
-          const angulo = (2 * Math.PI * index) / (totalNosNoAnel || 1) - Math.PI / 2;
+          const angulo = (2 * Math.PI * index) / (totalSlots || 1) - Math.PI / 2;
           const startDist = 65;
-          const endDist = raio - 52;
+          const endDist = raioServicos - 52;
           const startX = cx + startDist * Math.cos(angulo);
           const startY = cy + startDist * Math.sin(angulo);
           const endX = cx + endDist * Math.cos(angulo);
@@ -459,12 +507,12 @@ export const MapLayer1: React.FC<MapLayer1Props> = ({
           );
         })}
 
-        {/* 2. Conexão do Nó "Módulos Internos" (se presente) */}
-        {temNoAgrupado && (() => {
+        {/* 2. Conexão do Nó "Módulos Internos" (quando em layout colapsado) */}
+        {!isExpandedLayout && temNoAgrupado && (() => {
           const index = servicosVisiveis.length;
-          const angulo = (2 * Math.PI * index) / (totalNosNoAnel || 1) - Math.PI / 2;
+          const angulo = (2 * Math.PI * index) / (totalSlots || 1) - Math.PI / 2;
           const startDist = 65;
-          const endDist = raio - 52;
+          const endDist = raioServicos - 52;
           const startX = cx + startDist * Math.cos(angulo);
           const startY = cy + startDist * Math.sin(angulo);
           const endX = cx + endDist * Math.cos(angulo);
@@ -501,7 +549,7 @@ export const MapLayer1: React.FC<MapLayer1Props> = ({
                 strokeDasharray="4,4"
                 markerEnd={markerId}
                 opacity={0.85}
-                className="connection-line"
+                className="connection-line internal-node-line"
               />
               <g transform={`translate(${midX}, ${midY})`}>
                 <rect
@@ -529,6 +577,75 @@ export const MapLayer1: React.FC<MapLayer1Props> = ({
             </g>
           );
         })()}
+
+        {/* 3. Conexões dos Nós Filhos de Diretórios (quando em layout expandido) */}
+        {isExpandedLayout &&
+          listaSubgrupos.map(([nomeSubgrupo, dados], dirIndex: number) => {
+            const slotIndex = servicosVisiveis.length + dirIndex;
+            const angulo = (2 * Math.PI * slotIndex) / (totalSlots || 1) - Math.PI / 2;
+            const startDist = 65;
+            const endDist = raioDiretorios - 48;
+            const startX = cx + startDist * Math.cos(angulo);
+            const startY = cy + startDist * Math.sin(angulo);
+            const endX = cx + endDist * Math.cos(angulo);
+            const endY = cy + endDist * Math.sin(angulo);
+            const midX = (startX + endX) / 2;
+            const midY = (startY + endY) / 2;
+
+            const detalheSubgrupo: ConexaoDetalheInfo = {
+              de: 'Projeto Principal',
+              para: nomeSubgrupo,
+              rotulo: 'MODULO',
+              descricao: `Conexão ao módulo interno "${nomeSubgrupo}", agrupando ${dados.servicos.length} serviço(s) e ${dados.tecnologias.length} tecnologia(s) locais.`,
+              confianca: 'certo',
+              obsoleto: false,
+            };
+
+            return (
+              <g
+                key={`conn-dir-${dirIndex}`}
+                className="connection-group"
+                style={{ cursor: 'pointer' }}
+                onClick={() => tratarCliqueConexao(detalheSubgrupo)}
+              >
+                <line
+                  x1={startX}
+                  y1={startY}
+                  x2={endX}
+                  y2={endY}
+                  stroke="#8b5cf6"
+                  strokeWidth="2"
+                  strokeDasharray="4,4"
+                  markerEnd="url(#arrow-modulo)"
+                  opacity={0.85}
+                  className="connection-line internal-node-line"
+                />
+                <g transform={`translate(${midX}, ${midY})`}>
+                  <rect
+                    x="-28"
+                    y="-9"
+                    width="56"
+                    height="18"
+                    rx="9"
+                    fill="#111827"
+                    stroke="#8b5cf6"
+                    strokeWidth="1.2"
+                  />
+                  <text
+                    x="0"
+                    y="3.5"
+                    textAnchor="middle"
+                    fill="#c4b5fd"
+                    fontSize="9"
+                    fontFamily="'JetBrains Mono', monospace"
+                    fontWeight="600"
+                  >
+                    MODULO
+                  </text>
+                </g>
+              </g>
+            );
+          })}
 
         {/* Nó Central: O Projeto Analisado */}
         <g className="project-node" transform={`translate(${cx}, ${cy})`}>
@@ -575,9 +692,9 @@ export const MapLayer1: React.FC<MapLayer1Props> = ({
         {/* Nós dos Serviços Visíveis (Camada 1 e Camada 2: Clique foca serviço) */}
         {servicosVisiveis.map((item, index: number) => {
           const s = item.servico;
-          const angulo = (2 * Math.PI * index) / (totalNosNoAnel || 1) - Math.PI / 2;
-          const x = cx + raio * Math.cos(angulo);
-          const y = cy + raio * Math.sin(angulo);
+          const angulo = (2 * Math.PI * index) / (totalSlots || 1) - Math.PI / 2;
+          const x = cx + raioServicos * Math.cos(angulo);
+          const y = cy + raioServicos * Math.sin(angulo);
 
           const entradaCat = catalogo.find(
             (c) =>
@@ -705,12 +822,12 @@ export const MapLayer1: React.FC<MapLayer1Props> = ({
           );
         })}
 
-        {/* Nó Especial: "Módulos Internos" (Camada 3: Clique abre expansão de grupos) */}
-        {temNoAgrupado && (() => {
+        {/* 2. Nó Especial Único: "Módulos Internos" (quando em layout colapsado) */}
+        {!isExpandedLayout && temNoAgrupado && (() => {
           const index = servicosVisiveis.length;
-          const angulo = (2 * Math.PI * index) / (totalNosNoAnel || 1) - Math.PI / 2;
-          const x = cx + raio * Math.cos(angulo);
-          const y = cy + raio * Math.sin(angulo);
+          const angulo = (2 * Math.PI * index) / (totalSlots || 1) - Math.PI / 2;
+          const x = cx + raioServicos * Math.cos(angulo);
+          const y = cy + raioServicos * Math.sin(angulo);
           const iconeModulo = obterIconeServico('modulosinternos');
           const totalAgrupados = servicosAgrupados.length;
           const totalPacotes = ficha.modulosInternos || ficha.naoIdentificados?.length || 0;
@@ -720,10 +837,19 @@ export const MapLayer1: React.FC<MapLayer1Props> = ({
               key="node-modulos-internos"
               className="service-node-group internal-modules-node"
               transform={`translate(${x}, ${y})`}
-              onClick={tratarCliqueModulos}
+              onClick={() => {
+                setIsExpandedLayout(true);
+                if (aoClicarModulosInternos) {
+                  aoClicarModulosInternos(servicosAgrupados.map((s) => s.servico));
+                }
+              }}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                tratarCliqueModulos();
+              }}
               style={{ cursor: 'pointer' }}
             >
-              <title>Clique para expandir a Camada 3 (Detalhes dos Módulos Internos)</title>
+              <title>Clique para expandir nós dos módulos no mapa (ou botão direito para abrir modal)</title>
               <rect
                 x="-65"
                 y="-35"
@@ -790,11 +916,164 @@ export const MapLayer1: React.FC<MapLayer1Props> = ({
                 fill="#c4b5fd"
                 fontSize="9"
               >
-                {totalPacotes > 0 ? `${totalPacotes} pacotes locais` : 'Clique p/ ver'}
+                {totalPacotes > 0 ? `${totalPacotes} pacotes locais` : 'Clique p/ expandir'}
               </text>
             </g>
           );
         })()}
+
+        {/* 3. Nós Filhos dos Diretórios/Workspaces (quando isExpandedLayout === true) */}
+        {isExpandedLayout &&
+          listaSubgrupos.map(([nomeSubgrupo, dados], dirIndex: number) => {
+            const slotIndex = servicosVisiveis.length + dirIndex;
+            const angulo = (2 * Math.PI * slotIndex) / (totalSlots || 1) - Math.PI / 2;
+            const x = cx + raioDiretorios * Math.cos(angulo);
+            const y = cy + raioDiretorios * Math.sin(angulo);
+
+            return (
+              <g
+                key={`node-dir-${dirIndex}`}
+                className="directory-node-group"
+                transform={`translate(${x}, ${y})`}
+                style={{ cursor: 'pointer' }}
+                onClick={() => setModalModulosAberto(true)}
+              >
+                <title>{`Módulo interno: ${nomeSubgrupo}\nClique para ver lista completa no modal`}</title>
+
+                {/* Card do Diretório */}
+                <rect
+                  x="-65"
+                  y="-30"
+                  width="130"
+                  height="58"
+                  rx="10"
+                  fill="#17152b"
+                  stroke="#8b5cf6"
+                  strokeWidth="2"
+                  strokeDasharray="3,3"
+                  className="service-card-rect directory-card-rect"
+                />
+
+                {/* Tag Superior do Diretório */}
+                <g transform="translate(0, -30)">
+                  <rect
+                    x="-36"
+                    y="-8"
+                    width="72"
+                    height="16"
+                    rx="8"
+                    fill="#4c1d95"
+                    stroke="#a78bfa"
+                    strokeWidth="0.8"
+                  />
+                  <text
+                    x="0"
+                    y="3.5"
+                    textAnchor="middle"
+                    fill="#ede9fe"
+                    fontSize="8.5"
+                    fontWeight="700"
+                  >
+                    {dados.tecnologias.length} PACOTE{dados.tecnologias.length !== 1 ? 'S' : ''}
+                  </text>
+                </g>
+
+                {/* Ícone de Pasta */}
+                <g transform="translate(-52, -10)">
+                  <circle cx="12" cy="12" r="14" fill="#111827" stroke="#7c3aed" strokeWidth="1" />
+                  <text x="12" y="16" textAnchor="middle" fontSize="13">📁</text>
+                </g>
+
+                {/* Nome do Diretório */}
+                <text
+                  x="-22"
+                  y="4"
+                  fill="#f9fafb"
+                  fontSize="11.5"
+                  fontWeight="700"
+                >
+                  {nomeSubgrupo.length > 13 ? `${nomeSubgrupo.slice(0, 11)}…` : nomeSubgrupo}
+                </text>
+                <text
+                  x="-22"
+                  y="18"
+                  fill="#c4b5fd"
+                  fontSize="9"
+                >
+                  {dados.servicos.length > 0 ? `${dados.servicos.length} serv. associados` : 'código interno'}
+                </text>
+
+                {/* Tags Visuais Menores Penduradas ao Redor do Nó */}
+                {dados.tecnologias.length > 0 && (() => {
+                  const maxTags = 3;
+                  const exibidas = dados.tecnologias.slice(0, maxTags);
+                  const excedente = dados.tecnologias.length - maxTags;
+                  const tagWidth = 38;
+                  const totalW = exibidas.length * tagWidth + (excedente > 0 ? 30 : 0);
+                  const startTagX = -totalW / 2 + 19;
+
+                  return (
+                    <g transform="translate(0, 36)">
+                      {exibidas.map((tech, tIdx) => {
+                        const posX = startTagX + tIdx * (tagWidth + 4);
+                        const techNome = tech.length > 6 ? `${tech.slice(0, 5)}…` : tech;
+                        return (
+                          <g key={tIdx} transform={`translate(${posX}, 0)`}>
+                            <rect
+                              x="-18"
+                              y="-7"
+                              width="36"
+                              height="14"
+                              rx="4"
+                              fill="#2e1065"
+                              stroke="#a78bfa"
+                              strokeWidth="0.8"
+                              opacity="0.95"
+                            />
+                            <text
+                              x="0"
+                              y="3"
+                              textAnchor="middle"
+                              fill="#f3e8ff"
+                              fontSize="7.5"
+                              fontWeight="600"
+                              fontFamily="'JetBrains Mono', monospace"
+                            >
+                              {techNome}
+                            </text>
+                          </g>
+                        );
+                      })}
+                      {excedente > 0 && (
+                        <g transform={`translate(${startTagX + exibidas.length * (tagWidth + 4) - 4}, 0)`}>
+                          <rect
+                            x="-13"
+                            y="-7"
+                            width="26"
+                            height="14"
+                            rx="4"
+                            fill="#3b0764"
+                            stroke="#c084fc"
+                            strokeWidth="0.8"
+                          />
+                          <text
+                            x="0"
+                            y="3"
+                            textAnchor="middle"
+                            fill="#e9d5ff"
+                            fontSize="7.5"
+                            fontWeight="700"
+                          >
+                            +{excedente}
+                          </text>
+                        </g>
+                      )}
+                    </g>
+                  );
+                })()}
+              </g>
+            );
+          })}
       </svg>
 
       {/* Camada 4: Card Flutuante / Tooltip ao clicar em uma seta */}
@@ -973,7 +1252,7 @@ export const MapLayer1: React.FC<MapLayer1Props> = ({
         {temNoAgrupado && (
           <div className="legend-item">
             <span className="legend-line" style={{ backgroundColor: '#8b5cf6', borderBottom: '1px dashed' }} />
-            <span>Módulos Internos (Agrupados)</span>
+            <span>{isExpandedLayout ? 'Diretórios / Workspaces' : 'Módulos Internos (Agrupados)'}</span>
           </div>
         )}
       </div>

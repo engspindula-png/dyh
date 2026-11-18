@@ -422,6 +422,73 @@ body {
   user-select: none;
 }
 
+/* Transições fluidas da expansão orgânica dos nós no SVG */
+.service-node-group,
+.directory-node-group,
+.connection-group,
+.connection-line,
+.internal-node-line,
+.orbit-circle {
+  transition: all 0.5s ease-in-out;
+}
+
+/* Toolbar de expansão orgânica dos módulos internos */
+.map-toolbar {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-expand-modules {
+  background: rgba(30, 27, 75, 0.85);
+  backdrop-filter: blur(8px);
+  border: 1px solid #7c3aed;
+  color: #ede9fe;
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+
+.btn-expand-modules:hover {
+  background: rgba(76, 29, 149, 0.95);
+  border-color: #a78bfa;
+  transform: translateY(-1px);
+  box-shadow: 0 0 16px rgba(139, 92, 246, 0.4);
+}
+
+.btn-expand-modules.active {
+  background: rgba(109, 40, 217, 0.9);
+  border-color: #c084fc;
+  color: #ffffff;
+  box-shadow: 0 0 18px rgba(168, 85, 247, 0.5);
+}
+
+.btn-icon {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.modules-count-pill {
+  background-color: #4c1d95;
+  color: #ddd6fe;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 10px;
+  border: 1px solid #7c3aed;
+}
+
 .project-circle {
   filter: drop-shadow(0 0 16px rgba(59, 130, 246, 0.4));
   transition: all 0.2s ease;
@@ -432,8 +499,18 @@ body {
   transition: all 0.2s ease;
 }
 
+.directory-card-rect {
+  transition: all 0.2s ease;
+}
+
 .service-node-group:hover .service-card-rect {
   filter: drop-shadow(0 0 16px rgba(255, 255, 255, 0.2));
+  transform: scale(1.03);
+}
+
+.directory-node-group:hover .directory-card-rect {
+  filter: drop-shadow(0 0 16px rgba(168, 85, 247, 0.55));
+  stroke: #c084fc;
   transform: scale(1.03);
 }
 
