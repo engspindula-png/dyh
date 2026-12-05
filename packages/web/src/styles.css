@@ -1045,5 +1045,228 @@ body {
   animation: fadeIn 0.2s ease-out;
 }
 
+/* Seletor de Modo de Visualização (Rede Neural vs Radial Clássico) */
+.view-mode-switcher {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background-color: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(51, 65, 85, 0.9);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.view-mode-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  padding: 6px 12px;
+  border-radius: 7px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s ease;
+}
+
+.view-mode-btn:hover {
+  color: #f8fafc;
+  background-color: rgba(51, 65, 85, 0.45);
+}
+
+.view-mode-btn.active {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(59, 130, 246, 0.3));
+  border-color: rgba(56, 189, 248, 0.65);
+  color: #f0f9ff;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+}
+
+/* Visualização Rede Neural Feedforward */
+.neural-map-wrapper {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(circle at 46% 50%, rgba(14, 116, 144, 0.14) 0%, #0b0f19 72%);
+}
+
+.neural-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+}
+
+.neural-svg.panning {
+  cursor: grabbing;
+}
+
+.neural-node,
+.neural-synapse-group {
+  transition: opacity 0.2s ease;
+}
+
+/* Impulsos animados nas sinapses */
+@keyframes neuralPulseFlow {
+  from {
+    stroke-dashoffset: 112;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.neural-pulse-path {
+  stroke-dasharray: 12 100;
+  pointer-events: none;
+}
+
+.neural-pulse-path.pulse-certo {
+  animation: neuralPulseFlow 2.2s linear infinite;
+}
+
+.neural-pulse-path.pulse-provavel {
+  animation: neuralPulseFlow 2.9s linear infinite;
+}
+
+.neural-pulse-path.pulse-modulo {
+  animation: neuralPulseFlow 2.5s linear infinite;
+}
+
+.neural-pulse-path.pulse-obsoleto {
+  stroke-dasharray: 16 74;
+  animation: neuralPulseFlow 0.95s linear infinite;
+}
+
+@keyframes neuralRingPulse {
+  0%, 100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+.neural-obsolete-ring {
+  animation: neuralRingPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes neuralOrbitSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.neural-core-orbit {
+  transform-origin: 0px 0px;
+  animation: neuralOrbitSpin 28s linear infinite;
+}
+
+/* Barra Flutuante de Controles da Rede Neural */
+.neural-controls-bar {
+  position: absolute;
+  bottom: 20px;
+  right: 20px;
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background-color: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(51, 65, 85, 0.9);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+}
+
+.neural-ctrl-btn {
+  background-color: rgba(30, 41, 59, 0.75);
+  border: 1px solid rgba(71, 85, 105, 0.65);
+  color: #e2e8f0;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.18s ease;
+}
+
+.neural-ctrl-btn.icon-only {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  justify-content: center;
+  font-size: 14px;
+}
+
+.neural-ctrl-btn:hover {
+  background-color: rgba(51, 65, 85, 0.9);
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+.neural-ctrl-btn.active {
+  background-color: rgba(14, 165, 233, 0.22);
+  border-color: rgba(56, 189, 248, 0.75);
+  color: #7dd3fc;
+}
+
+.neural-ctrl-divider {
+  width: 1px;
+  height: 18px;
+  background-color: rgba(71, 85, 105, 0.65);
+  margin: 0 2px;
+}
+
+.neural-zoom-readout {
+  min-width: 38px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.neural-empty-banner {
+  position: absolute;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  background-color: rgba(15, 23, 42, 0.92);
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 12px;
+  color: #cbd5e1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 15;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.legend-line.neural-solid {
+  background: linear-gradient(90deg, #06b6d4, #10b981);
+}
+
+
 
 

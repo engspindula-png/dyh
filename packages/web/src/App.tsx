@@ -9,7 +9,23 @@ import {
 } from './api.js';
 import { Sidebar } from './components/Sidebar.js';
 import { MapLayer1 } from './components/MapLayer1.js';
+import { NeuralNetworkMap } from './components/NeuralNetworkMap.js';
 import type { ItemFichaSalva, Ficha, ItemTesteResultado, ServicoFicha, EntradaCatalogoInfo } from './types.js';
+
+type ModoVisualizacao = 'neural' | 'radial';
+const STORAGE_MODO_KEY = 'stackatlas:modo-visualizacao';
+
+function lerModoVisualizacaoInicial(): ModoVisualizacao {
+  try {
+    const salvo = window.localStorage.getItem(STORAGE_MODO_KEY);
+    if (salvo === 'radial' || salvo === 'neural') {
+      return salvo;
+    }
+  } catch {
+    // ignora ambientes sem localStorage
+  }
+  return 'neural';
+}
 
 export const App: React.FC = () => {
   const [fichas, setFichas] = useState<ItemFichaSalva[]>([]);
@@ -31,6 +47,18 @@ export const App: React.FC = () => {
   // Estados para Exclusão de ficha
   const [modalExcluirAberta, setModalExcluirAberta] = useState<boolean>(false);
   const [excluindo, setExcluindo] = useState<boolean>(false);
+
+  // Modo de visualização do mapa (Rede Neural como padrão, salvo em localStorage)
+  const [modoVisualizacao, setModoVisualizacao] = useState<ModoVisualizacao>(lerModoVisualizacaoInicial);
+
+  const alterarModoVisualizacao = (novoModo: ModoVisualizacao) => {
+    setModoVisualizacao(novoModo);
+    try {
+      window.localStorage.setItem(STORAGE_MODO_KEY, novoModo);
+    } catch {
+      // ignora erro de armazenamento
+    }
+  };
 
   // Notificação toast
   const [toastMensagem, setToastMensagem] = useState<string | null>(null);
@@ -301,12 +329,50 @@ export const App: React.FC = () => {
               <p style={{ color: 'var(--text-dim)', fontSize: '12px' }}>Certifique-se de que o servidor local está rodando em <code>127.0.0.1:4173</code>.</p>
             </div>
           ) : fichaAtiva ? (
-            <MapLayer1
-              ficha={fichaAtiva}
-              catalogo={catalogo}
-              servicoSelecionado={servicoSelecionado}
-              aoSelecionarServico={setServicoSelecionado}
-            />
+            <>
+              <div
+                className="view-mode-switcher"
+                role="tablist"
+                aria-label="Modo de visualização do mapa"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={modoVisualizacao === 'neural'}
+                  className={`view-mode-btn ${modoVisualizacao === 'neural' ? 'active' : ''}`}
+                  onClick={() => alterarModoVisualizacao('neural')}
+                >
+                  <span>🧠</span>
+                  <span>Rede Neural</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={modoVisualizacao === 'radial'}
+                  className={`view-mode-btn ${modoVisualizacao === 'radial' ? 'active' : ''}`}
+                  onClick={() => alterarModoVisualizacao('radial')}
+                >
+                  <span>🎯</span>
+                  <span>Radial Clássico</span>
+                </button>
+              </div>
+
+              {modoVisualizacao === 'neural' ? (
+                <NeuralNetworkMap
+                  ficha={fichaAtiva}
+                  catalogo={catalogo}
+                  servicoSelecionado={servicoSelecionado}
+                  aoSelecionarServico={setServicoSelecionado}
+                />
+              ) : (
+                <MapLayer1
+                  ficha={fichaAtiva}
+                  catalogo={catalogo}
+                  servicoSelecionado={servicoSelecionado}
+                  aoSelecionarServico={setServicoSelecionado}
+                />
+              )}
+            </>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: '16px', color: 'var(--text-muted)' }}>
               <div style={{ fontSize: '44px' }}>🗺️</div>
