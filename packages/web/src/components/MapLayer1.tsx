@@ -1,6 +1,16 @@
 import React, { useState } from 'react';
-import type { Ficha, ServicoFicha, AlertaFicha, EntradaCatalogoInfo, ConexaoDetalheInfo } from '../types.js';
+import type { Ficha, ServicoFicha, EntradaCatalogoInfo, ConexaoDetalheInfo } from '../types.js';
 import { obterIconeServico } from '../utils/icons.js';
+import {
+  encontrarEntradaCatalogo,
+  obterDescricaoConexao,
+  verificarServicoObsoleto,
+} from '../graph/serviceAnalysis.js';
+import { construirDadosGrafoArquitetura } from '../graph/buildArchitectureGraph.js';
+import { ConnectionDetailCard } from './ConnectionDetailCard.js';
+import { InternalModulesModal } from './InternalModulesModal.js';
+
+export { obterDescricaoConexao, verificarServicoObsoleto };
 
 interface MapLayer1Props {
   ficha: Ficha;
@@ -9,116 +19,6 @@ interface MapLayer1Props {
   aoSelecionarServico?: (servico: ServicoFicha | null) => void;
   aoClicarModulosInternos?: (servicosAgrupados: ServicoFicha[]) => void;
   aoClicarConexao?: (detalhe: ConexaoDetalheInfo) => void;
-}
-
-/**
- * Retorna uma descrição em uma frase curta sem código (SPEC.md Seção 9, Camada 4).
- */
-export function obterDescricaoConexao(servico: ServicoFicha): string {
-  const sId = (servico.id || '').toLowerCase();
-  const cat = (servico.categoria || '').toLowerCase();
-  const sub = (servico.subcategoria || '').toLowerCase();
-
-  const DESCRICOES: Record<string, string> = {
-    supabase: 'Conecta ao banco de dados relacional e backend como serviço em nuvem.',
-    turso: 'Conecta ao banco de dados SQLite distribuído na borda via LibSQL.',
-    anthropic: 'Conecta à API de modelos de inteligência artificial Claude.',
-    openai: 'Conecta aos modelos de linguagem GPT e embeddings em nuvem.',
-    gemini: 'Conecta aos modelos multimodais de inteligência artificial do Google.',
-    openrouter: 'Conecta ao roteador unificado de modelos de IA com tarifação flexível.',
-    'vercel-ai-sdk': 'Integra o framework unificado para streaming e modelos de IA da Vercel.',
-    huggingface: 'Conecta ao hub de modelos abertos e inferência da Hugging Face.',
-    together: 'Conecta à nuvem de inferência rápida para modelos abertos.',
-    resend: 'Envia e-mails transacionais modernos a partir da aplicação web.',
-    sendgrid: 'Conecta à plataforma de entrega e envio massivo de e-mails.',
-    postmark: 'Envia e-mails transacionais rápidos com alta taxa de entrega.',
-    mailgun: 'Conecta à API de envio, recebimento e rastreamento de e-mails.',
-    'amazon-ses': 'Envia e-mails transacionais e marketing pela infraestrutura da AWS.',
-    'smtp-generico': 'Envia mensagens através de servidor de e-mail SMTP padrão.',
-    neon: 'Conecta ao banco de dados PostgreSQL serverless com escalonamento automático.',
-    'cloudflare-d1': 'Conecta ao banco de dados SQL serverless integrado no Cloudflare Workers.',
-    mongodb: 'Conecta ao banco de dados NoSQL de documentos em nuvem.',
-    upstash: 'Conecta à camada de cache Redis e filas serverless de baixa latência.',
-    convex: 'Conecta ao backend reativo em tempo real para sincronização de dados.',
-    firebase: 'Conecta ao backend gerenciado pelo Google com autenticação e banco em nuvem.',
-    appwrite: 'Conecta ao backend de código aberto com autenticação e banco.',
-    pocketbase: 'Conecta ao backend integrado em arquivo único com SQLite em tempo real.',
-  };
-
-  if (DESCRICOES[sId]) {
-    return DESCRICOES[sId];
-  }
-
-  if (cat.includes('banco') || sub.includes('sql') || sub.includes('nosql')) {
-    return `Conecta ao banco de dados em nuvem (${servico.nome}).`;
-  }
-  if (cat.includes('ia') || sub.includes('llm')) {
-    return `Conecta aos serviços de inteligência artificial da ${servico.nome}.`;
-  }
-  if (cat.includes('email')) {
-    return `Envia mensagens através do serviço de e-mail ${servico.nome}.`;
-  }
-  if (cat.includes('backend') || sub.includes('baas')) {
-    return `Conecta aos serviços de infraestrutura de backend da ${servico.nome}.`;
-  }
-
-  return `Conecta a aplicação ao serviço externo ${servico.nome}.`;
-}
-
-/**
- * Verifica se um serviço possui dependências obsoletas catalogadas ou alertas de obsolescência.
- */
-export function verificarServicoObsoleto(
-  servico: ServicoFicha,
-  alertas: AlertaFicha[] = [],
-  catalogo: EntradaCatalogoInfo[] = []
-): { obsoleto: boolean; mensagem?: string; dataDescontinuacao?: string } {
-  const sId = (servico.id || '').toLowerCase();
-  const sNome = servico.nome.toLowerCase();
-
-  // 1. Alertas gravados na ficha
-  const alerta = alertas.find(
-    (a) => a.tipo === 'obsoleto' && (a.servico.toLowerCase() === sId || a.servico.toLowerCase() === sNome)
-  );
-  if (alerta) {
-    return { obsoleto: true, mensagem: alerta.mensagem };
-  }
-
-  // 2. Sinais de dependência marcados com (obsoleto)
-  const sinalObsoleto = servico.sinais.find(
-    (s) => s.tipo === 'dependencia' && s.valor.toLowerCase().includes('obsoleto')
-  );
-  if (sinalObsoleto) {
-    return { obsoleto: true, mensagem: `Usa pacote descontinuado: ${sinalObsoleto.valor}` };
-  }
-
-  // 3. Cruzamento direto com dependenciasObsoletas do catálogo
-  const entradaCat = catalogo.find(
-    (c) => c.id.toLowerCase() === sId || c.nome.toLowerCase() === sNome
-  );
-  if (entradaCat?.sinais?.dependenciasObsoletas) {
-    for (const itemObs of entradaCat.sinais.dependenciasObsoletas) {
-      const nomeObs = typeof itemObs === 'string' ? itemObs : itemObs.nome;
-      const dataObs = typeof itemObs === 'object' ? itemObs.data : undefined;
-      const motivoObs = typeof itemObs === 'object' ? itemObs.motivo : undefined;
-
-      const sinal = servico.sinais.find((s) => {
-        if (s.tipo !== 'dependencia') return false;
-        const dep = s.valor.split('@')[0].trim();
-        return dep === nomeObs || (nomeObs.endsWith('*') && dep.startsWith(nomeObs.slice(0, -1)));
-      });
-
-      if (sinal) {
-        return {
-          obsoleto: true,
-          mensagem: `Pacote obsoleto '${nomeObs}'${dataObs ? ` (descontinuado em ${dataObs})` : ''}${motivoObs ? `: ${motivoObs}` : ''}`,
-          dataDescontinuacao: dataObs,
-        };
-      }
-    }
-  }
-
-  return { obsoleto: false };
 }
 
 export const MapLayer1: React.FC<MapLayer1Props> = ({
@@ -136,113 +36,17 @@ export const MapLayer1: React.FC<MapLayer1Props> = ({
 
   const cx = 450;
   const cy = 300;
-  const raio = 230;
 
-  // Limite da Camada 1 (Seção 9 e Seção 13): No máximo 6 a 8 nós visíveis
-  const LIMITE_MAX_NOS = 7;
-  const servicos = ficha.servicos || [];
-  const alertas = ficha.alertas || [];
-
-  // Mapeia serviços avaliando a presença de pacotes obsoletos
-  const servicosComStatus = servicos.map((s) => {
-    const statusObs = verificarServicoObsoleto(s, alertas, catalogo);
-    return {
-      servico: s,
-      obsoleto: statusObs.obsoleto,
-      mensagemObs: statusObs.mensagem,
-      dataDescontinuacao: statusObs.dataDescontinuacao,
-    };
-  });
-
-  // Aplicação da REGRA DE OURO da interface:
-  // "o alerta nunca pode ser escondido pelo agrupamento (se um módulo interno estiver obsoleto, o alerta deve ser puxado para fora ou o nó mantido visível)"
-  let servicosVisiveis: typeof servicosComStatus = [];
-  let servicosAgrupados: typeof servicosComStatus = [];
-
-  const precisaAgrupar = servicosComStatus.length > LIMITE_MAX_NOS || (ficha.modulosInternos > 0 && servicosComStatus.length >= LIMITE_MAX_NOS);
-
-  if (!precisaAgrupar) {
-    servicosVisiveis = servicosComStatus;
-    servicosAgrupados = [];
-  } else {
-    // 1. Serviços com alerta de obsolescência são OBRIGATORIAMENTE visíveis
-    const obsoletos = servicosComStatus.filter((s) => s.obsoleto);
-    const naoObsoletos = servicosComStatus.filter((s) => !s.obsoleto);
-
-    const certos = naoObsoletos.filter((s) => s.servico.confianca === 'certo');
-    const provaveis = naoObsoletos.filter((s) => s.servico.confianca !== 'certo');
-
-    // Reserva 1 nó para "Módulos Internos", sobrando vagas individuais
-    const vagasIndividuais = Math.max(1, LIMITE_MAX_NOS - 1);
-    const selecionados = [...obsoletos];
-
-    for (const c of certos) {
-      if (selecionados.length < vagasIndividuais) {
-        selecionados.push(c);
-      } else {
-        servicosAgrupados.push(c);
-      }
-    }
-
-    for (const p of provaveis) {
-      if (selecionados.length < vagasIndividuais) {
-        selecionados.push(p);
-      } else {
-        servicosAgrupados.push(p);
-      }
-    }
-
-    servicosVisiveis = selecionados;
-  }
-
-  // Agrupamento para Monorepo na Camada 3:
-  // Separa pacotes/serviços por pasta de origem (ex: packages/core, packages/web, apps/...)
-  const subgruposMonorepo: Record<string, { servicos: ServicoFicha[]; tecnologias: string[] }> = {};
-
-  const extrairSubgrupo = (arquivo: string): string => {
-    const limpo = arquivo.replace(/\\/g, '/');
-    const partes = limpo.split('/');
-    if (partes.length > 1 && (partes[0] === 'packages' || partes[0] === 'apps' || partes[0] === 'modules')) {
-      return `${partes[0]}/${partes[1]}`;
-    }
-    return 'Raiz do Repositório';
-  };
-
-  // Adiciona serviços agrupados
-  for (const item of servicosAgrupados) {
-    const s = item.servico;
-    const arq = s.sinais[0]?.arquivo || 'package.json';
-    const subgrupo = extrairSubgrupo(arq);
-    if (!subgruposMonorepo[subgrupo]) {
-      subgruposMonorepo[subgrupo] = { servicos: [], tecnologias: [] };
-    }
-    subgruposMonorepo[subgrupo].servicos.push(s);
-  }
-
-  // Adiciona tecnologias detectadas não catalogadas
-  for (const nc of ficha.naoIdentificados || []) {
-    const subgrupo = extrairSubgrupo(nc.arquivo || 'package.json');
-    if (!subgruposMonorepo[subgrupo]) {
-      subgruposMonorepo[subgrupo] = { servicos: [], tecnologias: [] };
-    }
-    if (!subgruposMonorepo[subgrupo].tecnologias.includes(nc.sinal)) {
-      subgruposMonorepo[subgrupo].tecnologias.push(nc.sinal);
-    }
-  }
-
-  // Se nada foi agrupado ainda mas há módulos internos declarados
-  if (Object.keys(subgruposMonorepo).length === 0) {
-    subgruposMonorepo['Módulos Internos'] = {
-      servicos: [],
-      tecnologias: ['Módulos locais detectados pelo analisador de dependências'],
-    };
-  }
-
-  const listaSubgrupos = Object.entries(subgruposMonorepo);
-  const totalSubgrupos = listaSubgrupos.length;
-
-  // Verifica se o nó de agrupamento deve ser renderizado
-  const temNoAgrupado = servicosAgrupados.length > 0 || (ficha.modulosInternos && ficha.modulosInternos > 0) || (ficha.naoIdentificados && ficha.naoIdentificados.length > 0);
+  const {
+    repoNome,
+    servicosVisiveis,
+    servicosAgrupados,
+    subgruposMonorepo,
+    listaSubgrupos,
+    totalSubgrupos,
+    temNoAgrupado,
+    alertaModuloInterno,
+  } = construirDadosGrafoArquitetura(ficha, catalogo, 7);
 
   // Layout Matemático do Grafo SVG:
   // Se isExpandedLayout estiver ativo, os nós dos diretórios são distribuídos organicamente em novos slots e órbita
@@ -253,10 +57,6 @@ export const MapLayer1: React.FC<MapLayer1Props> = ({
   const raioServicos = isExpandedLayout ? 220 : 230;
   const raioDiretorios = 255;
 
-  // Alerta interno: se houver alerta nos módulos internos ou alertas de tecnologia não catalogada
-  const alertaModuloInterno = alertas.some((a) => a.tipo === 'obsoleto' && !servicosVisiveis.some((sv) => sv.servico.id === a.servico));
-
-  const repoNome = ficha.repo.url.replace(/https?:\/\/github\.com\//, '').replace(/\.git$/, '');
   const idOuNomeAtivo = servicoSelecionado?.id || servicoSelecionado?.nome || servicoHover;
 
   // Handler para cliques nas conexões (Camada 4)
@@ -696,11 +496,7 @@ export const MapLayer1: React.FC<MapLayer1Props> = ({
           const x = cx + raioServicos * Math.cos(angulo);
           const y = cy + raioServicos * Math.sin(angulo);
 
-          const entradaCat = catalogo.find(
-            (c) =>
-              c.id.toLowerCase() === (s.id || '').toLowerCase() ||
-              c.nome.toLowerCase() === s.nome.toLowerCase()
-          );
+          const entradaCat = encontrarEntradaCatalogo(s, catalogo);
           const icone = obterIconeServico(s.id || s.nome, entradaCat?.icone);
           const ehCerto = s.confianca === 'certo';
           const ehObsoleto = item.obsoleto;
@@ -1078,161 +874,19 @@ export const MapLayer1: React.FC<MapLayer1Props> = ({
 
       {/* Camada 4: Card Flutuante / Tooltip ao clicar em uma seta */}
       {conexaoAtiva && (
-        <div className="floating-connection-overlay" role="dialog" aria-label="Detalhes da Conexão">
-          <button
-            className="floating-close-btn"
-            onClick={() => setConexaoAtiva(null)}
-            aria-label="Fechar detalhes da conexão"
-          >
-            &times;
-          </button>
-          <div className="floating-title">
-            <span style={{ color: conexaoAtiva.obsoleto ? '#ef4444' : '#60a5fa' }}>➔</span>
-            <span>{conexaoAtiva.de} &rarr; {conexaoAtiva.para}</span>
-          </div>
-          <p className="floating-desc">
-            &ldquo;{conexaoAtiva.descricao}&rdquo;
-          </p>
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <span
-              className="floating-meta-badge"
-              style={{
-                backgroundColor:
-                  conexaoAtiva.obsoleto
-                    ? 'rgba(239, 68, 68, 0.2)'
-                    : conexaoAtiva.confianca === 'certo'
-                    ? 'rgba(16, 185, 129, 0.2)'
-                    : 'rgba(245, 158, 11, 0.2)',
-                color:
-                  conexaoAtiva.obsoleto
-                    ? '#ef4444'
-                    : conexaoAtiva.confianca === 'certo'
-                    ? '#10b981'
-                    : '#f59e0b',
-                border: `1px solid ${
-                  conexaoAtiva.obsoleto
-                    ? 'rgba(239, 68, 68, 0.4)'
-                    : conexaoAtiva.confianca === 'certo'
-                    ? 'rgba(16, 185, 129, 0.4)'
-                    : 'rgba(245, 158, 11, 0.4)'
-                }`,
-              }}
-            >
-              {conexaoAtiva.obsoleto
-                ? 'ALERTA: OBSOLETO'
-                : `CONFIANÇA: ${conexaoAtiva.confianca.toUpperCase()}`}
-            </span>
-          </div>
-        </div>
+        <ConnectionDetailCard
+          conexao={conexaoAtiva}
+          aoFechar={() => setConexaoAtiva(null)}
+        />
       )}
 
       {/* Camada 3: Modal de Expansão de Módulos Internos (com Subgrupos de Monorepo) */}
       {modalModulosAberto && (
-        <div
-          className="modal-overlay"
-          onClick={() => setModalModulosAberto(false)}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <div className="modal-title">
-                <span>📦</span>
-                <span>Camada 3: Expansão de Módulos Internos</span>
-              </div>
-              <button
-                className="floating-close-btn"
-                style={{ position: 'static' }}
-                onClick={() => setModalModulosAberto(false)}
-              >
-                &times;
-              </button>
-            </div>
-
-            <div className="modal-body">
-              <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-                Detalhamento dos pacotes locais, tecnologias internas e serviços agrupados por pasta ou workspace do repositório:
-              </p>
-
-              {Object.entries(subgruposMonorepo).map(([subgrupo, dados], sIdx) => (
-                <div key={sIdx} className="subgroup-card">
-                  <div className="subgroup-title">
-                    <span>📁 {subgrupo}</span>
-                    <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 400 }}>
-                      {dados.servicos.length} serviço(s) &bull; {dados.tecnologias.length} tecnologia(s)
-                    </span>
-                  </div>
-
-                  {/* Serviços agrupados neste subgrupo */}
-                  {dados.servicos.length > 0 && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                      <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 600 }}>
-                        Serviços Externos no Subgrupo:
-                      </span>
-                      {dados.servicos.map((serv, servIdx) => (
-                        <div
-                          key={servIdx}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            backgroundColor: 'rgba(0, 0, 0, 0.25)',
-                            padding: '8px 12px',
-                            borderRadius: '6px',
-                            border: '1px solid var(--border-color)',
-                          }}
-                        >
-                          <div>
-                            <strong style={{ fontSize: '13px', color: '#fff' }}>{serv.nome}</strong>
-                            <span style={{ fontSize: '11px', color: 'var(--text-muted)', marginLeft: '8px' }}>
-                              ({serv.categoria})
-                            </span>
-                          </div>
-                          <button
-                            onClick={() => {
-                              setModalModulosAberto(false);
-                              if (aoSelecionarServico) {
-                                aoSelecionarServico(serv);
-                              }
-                            }}
-                            style={{
-                              backgroundColor: 'rgba(59, 130, 246, 0.2)',
-                              color: '#93c5fd',
-                              border: '1px solid rgba(59, 130, 246, 0.3)',
-                              padding: '4px 8px',
-                              borderRadius: '4px',
-                              fontSize: '11px',
-                              cursor: 'pointer',
-                              fontWeight: 600,
-                            }}
-                          >
-                            Ver detalhes ↗
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Tecnologias gerais / pacotes detectados */}
-                  {dados.tecnologias.length > 0 && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '4px' }}>
-                      <span style={{ fontSize: '11px', color: 'var(--text-dim)', fontWeight: 600 }}>
-                        Pacotes e Bibliotecas:
-                      </span>
-                      <div className="tech-tags-grid">
-                        {dados.tecnologias.map((tech, tIdx) => (
-                          <span key={tIdx} className="tech-tag">
-                            {tech}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+        <InternalModulesModal
+          subgruposMonorepo={subgruposMonorepo}
+          aoFechar={() => setModalModulosAberto(false)}
+          aoSelecionarServico={aoSelecionarServico}
+        />
       )}
 
       {/* Legenda do Mapa */}

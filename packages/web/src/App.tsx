@@ -74,10 +74,6 @@ export const App: React.FC = () => {
   }
 
   useEffect(() => {
-    (window as any).__selecionarServico = (s: ServicoFicha | null) => setServicoSelecionado(s);
-  }, []);
-
-  useEffect(() => {
     carregarFichas();
   }, []);
 
@@ -336,6 +332,7 @@ export const App: React.FC = () => {
         <Sidebar
           ficha={fichaAtiva}
           servicoFocado={servicoSelecionado}
+          aoSelecionarServico={setServicoSelecionado}
           aoLimparFoco={() => setServicoSelecionado(null)}
           catalogo={catalogo}
           testesEstado={testesEstado}

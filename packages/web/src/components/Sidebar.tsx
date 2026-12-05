@@ -1,11 +1,16 @@
 import React, { useState } from 'react';
 import type { Ficha, ServicoFicha, ItemTesteResultado, EntradaCatalogoInfo } from '../types.js';
 import { obterIconeServico } from '../utils/icons.js';
-import { verificarServicoObsoleto } from './MapLayer1.js';
+import {
+  encontrarEntradaCatalogo,
+  filtrarVariaveisDoServico,
+  verificarServicoObsoleto,
+} from '../graph/serviceAnalysis.js';
 
 interface SidebarProps {
   ficha: Ficha | null;
   servicoFocado?: ServicoFicha | null;
+  aoSelecionarServico?: (servico: ServicoFicha | null) => void;
   aoLimparFoco?: () => void;
   catalogo?: EntradaCatalogoInfo[];
   testesEstado?: Record<string, ItemTesteResultado>;
@@ -16,6 +21,7 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({
   ficha,
   servicoFocado,
+  aoSelecionarServico,
   aoLimparFoco,
   catalogo = [],
   testesEstado = {},
@@ -39,11 +45,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   // ==========================================
   if (servicoFocado) {
     // Obtém entrada correspondente no catálogo
-    const entradaCat = catalogo.find(
-      (c) =>
-        c.id.toLowerCase() === (servicoFocado.id || '').toLowerCase() ||
-        c.nome.toLowerCase() === servicoFocado.nome.toLowerCase()
-    );
+    const entradaCat = encontrarEntradaCatalogo(servicoFocado, catalogo);
     const icone = obterIconeServico(servicoFocado.id || servicoFocado.nome, entradaCat?.icone);
     const ehCerto = servicoFocado.confianca === 'certo';
     const teste = servicoFocado.id ? testesEstado[servicoFocado.id] : undefined;
@@ -51,17 +53,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
     // Valida se o serviço é obsoleto
     const statusObs = verificarServicoObsoleto(servicoFocado, ficha.alertas, catalogo);
 
-    // Filtra variáveis deste serviço
-    const sId = (servicoFocado.id || '').toLowerCase();
-    const variaveisDoServico = (ficha.variaveis || []).filter((v) => {
-      if (v.idServico && v.idServico.toLowerCase() === sId) return true;
-      if (sId === 'supabase' && v.nome.toUpperCase().includes('SUPABASE')) return true;
-      if (sId === 'turso' && v.nome.toUpperCase().includes('TURSO')) return true;
-      if (sId === 'anthropic' && v.nome.toUpperCase().includes('ANTHROPIC')) return true;
-      if (sId === 'openai' && v.nome.toUpperCase().includes('OPENAI')) return true;
-      if (sId === 'resend' && v.nome.toUpperCase().includes('RESEND')) return true;
-      return false;
-    });
+    // Filtra variáveis deste serviço dinamicamente a partir da ficha e do catálogo
+    const variaveisDoServico = filtrarVariaveisDoServico(
+      servicoFocado,
+      ficha.variaveis,
+      catalogo
+    );
 
     const linkCadastro = entradaCat?.cadastro || entradaCat?.site || 'https://github.com';
     const linkSite = entradaCat?.site;
@@ -381,7 +378,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   key={idx}
                   className={`servico-card ${ehCerto ? 'confianca-certo' : 'confianca-provavel'}`}
                   style={{ cursor: 'pointer' }}
-                  onClick={() => aoLimparFoco && (s.id || s.nome) ? (window as any).__selecionarServico?.(s) : null}
+                  onClick={() => aoSelecionarServico?.(s)}
                   title="Clique para ver os detalhes completos deste serviço"
                 >
                   <div className="servico-header">
