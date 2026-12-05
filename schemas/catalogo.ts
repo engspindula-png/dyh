@@ -10,7 +10,7 @@ const UrlHttpsSchema = z
 export const RegraTesteCatalogoSchema = z.object({
   metodo: z.enum(['GET', 'POST', 'HEAD']).optional().default('GET'),
   url: UrlHttpsSchema,
-  headers: z.record(z.string()).optional(),
+  headers: z.record(z.string(), z.string()).optional(),
   dominiosPermitidos: z.array(z.string()).optional().default([]),
   regra: z.string().optional(),
 });

@@ -18,5 +18,11 @@
   "devDependencies": {
     "@types/node": "^20.19.2",
     "typescript": "^5.4.5"
+  },
+  "overrides": {
+    "@specfy/stack-analyser": {
+      "nanoid": "^5.1.16"
+    },
+    "yaml": "^2.9.1"
   }
 }
