@@ -944,19 +944,31 @@ export const NeuralNetworkMap: React.FC<NeuralNetworkMapProps> = ({
 
       {/* Legenda Neural */}
       <div className="map-legend">
-        <div className="legend-item">
+        <div
+          className="legend-item"
+          title="Confirmado por 2 ou mais pistas independentes (ex: biblioteca instalada + variável .env)."
+        >
           <span className="legend-line neural-solid" />
-          <span>Confiança Certa (2+ sinais)</span>
+          <span>Confirmado (2+ pistas)</span>
         </div>
-        <div className="legend-item">
+        <div
+          className="legend-item"
+          title="Encontrado por apenas 1 pista no código; vale conferir se está realmente em uso."
+        >
           <span className="legend-line dashed" />
-          <span>Confiança Provável (1 sinal)</span>
+          <span>Provável (1 pista)</span>
         </div>
-        <div className="legend-item">
+        <div
+          className="legend-item"
+          title="Biblioteca antiga/descontinuada. Clique no serviço para copiar o prompt de correção com IA."
+        >
           <span className="legend-line" style={{ backgroundColor: '#ef4444' }} />
-          <span>Alerta: Pacote Obsoleto</span>
+          <span>Alerta: Biblioteca Antiga</span>
         </div>
-        <div className="legend-item">
+        <div
+          className="legend-item"
+          title="Pastas e pacotes internos do próprio código deste projeto (frameworks e bibliotecas locais)."
+        >
           <span className="legend-line" style={{ backgroundColor: '#8b5cf6' }} />
           <span>Módulos &amp; Pacotes Internos</span>
         </div>

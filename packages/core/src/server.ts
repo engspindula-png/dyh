@@ -4,6 +4,7 @@ import path from 'node:path';
 import { obterDiretorioFichasPadrao } from './fichaRecorder.js';
 import { carregarCatalogo, resolverDiretorioCatalogo } from './matcher.js';
 import { executarAnalise } from './cli.js';
+import { gerarContextoIa } from './aiExporter.js';
 import {
   testarServico,
   gravarEstadoLocal,
@@ -323,6 +324,37 @@ export async function iniciarServidor(options: ServidorOptions = {}): Promise<Se
         }
       }
 
+      // Rota GET /api/fichas/:nome/exportar-ia (gera o guia CLAUDE.md da ficha sem gravar em disco)
+      if (
+        req.method === 'GET' &&
+        pathname.startsWith('/api/fichas/') &&
+        pathname.endsWith('/exportar-ia')
+      ) {
+        const segmentoNome = pathname.slice('/api/fichas/'.length, -'/exportar-ia'.length);
+        const nomeDecodificado = decodeURIComponent(segmentoNome);
+        // Higienização contra Path Traversal
+        const nomeArquivo = path.basename(nomeDecodificado);
+        if (!nomeArquivo.endsWith('.json')) {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ erro: 'O arquivo solicitado deve ser um JSON válido.' }));
+          return;
+        }
+
+        const caminhoArquivo = path.join(dirFichas, nomeArquivo);
+        try {
+          const conteudo = await fs.readFile(caminhoArquivo, 'utf-8');
+          const ficha = JSON.parse(conteudo) as Ficha;
+          const markdown = gerarContextoIa(ficha);
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ markdown, nomeArquivo: 'CLAUDE.md' }));
+          return;
+        } catch {
+          res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ erro: `Ficha não encontrada: ${nomeArquivo}` }));
+          return;
+        }
+      }
+
       // Rota GET /api/fichas/:nome (busca uma ficha específica pelo nome do arquivo)
       if (req.method === 'GET' && pathname.startsWith('/api/fichas/')) {
         const nomeArquivoRaw = pathname.replace('/api/fichas/', '');
@@ -356,6 +388,7 @@ export async function iniciarServidor(options: ServidorOptions = {}): Promise<Se
             '/health (GET)',
             '/api/fichas (GET)',
             '/api/fichas/:nome (GET, DELETE)',
+            '/api/fichas/:nome/exportar-ia (GET)',
             '/api/analisar (POST)',
             '/api/testar (POST)',
             '/api/estado/:chave (GET)',

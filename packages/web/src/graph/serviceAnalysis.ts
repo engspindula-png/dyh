@@ -9,6 +9,86 @@ export interface StatusObsolescencia {
   obsoleto: boolean;
   mensagem?: string;
   dataDescontinuacao?: string;
+  pacoteAntigo?: string;
+  pacoteRecomendado?: string;
+  promptCorrecaoIa?: string;
+}
+
+const PACOTE_RECOMENDADO_POR_OBSOLETO: Record<string, Record<string, string>> = {
+  'aws-sdk': {
+    'amazon-ses': '@aws-sdk/client-ses',
+    'amazon-s3': '@aws-sdk/client-s3',
+    default: '@aws-sdk/client-ses',
+  },
+  '@google/generative-ai': {
+    default: '@google/genai',
+  },
+  'mailgun-js': {
+    default: 'mailgun.js',
+  },
+  'firebase-admin-v8': {
+    default: 'firebase-admin',
+  },
+};
+
+function resolverPacoteRecomendado(
+  pacoteAntigo: string | undefined,
+  servico: ServicoFicha,
+  entradaCat?: EntradaCatalogoInfo
+): string {
+  const sId = (servico.id || '').toLowerCase();
+  const antigoLimpo = (pacoteAntigo || '').toLowerCase().trim();
+
+  if (antigoLimpo && PACOTE_RECOMENDADO_POR_OBSOLETO[antigoLimpo]) {
+    const mapa = PACOTE_RECOMENDADO_POR_OBSOLETO[antigoLimpo];
+    if (mapa[sId]) return mapa[sId];
+    if (mapa.default) return mapa.default;
+  }
+
+  const depCatalogo = entradaCat?.sinais?.dependencias?.find((d) => !d.endsWith('*'));
+  if (depCatalogo) {
+    return depCatalogo;
+  }
+
+  return `SDK oficial atual de ${servico.nome}`;
+}
+
+function montarPromptCorrecaoIa(
+  pacoteAntigo: string | undefined,
+  pacoteRecomendado: string,
+  servicoNome: string
+): string {
+  if (pacoteAntigo) {
+    return `Neste projeto, substitua o pacote obsoleto \`${pacoteAntigo}\` pelo pacote oficial atual \`${pacoteRecomendado}\`, atualizando os imports e chamadas afetadas sem alterar a lógica de negócio.`;
+  }
+  return `Neste projeto, atualize a integração obsoleta com ${servicoNome} para utilizar o pacote oficial atual \`${pacoteRecomendado}\`, ajustando imports e chamadas afetadas sem alterar a lógica de negócio.`;
+}
+
+/**
+ * Converte o nível e status técnico do teste de conexão para linguagem humana.
+ */
+export function obterRotuloTesteHumano(nivel: number, resultado: string): string {
+  const res = resultado.toLowerCase();
+  if (res === 'ok') {
+    if (nivel === 1) return 'Configuração encontrada';
+    if (nivel === 2) return 'Serviço online';
+    if (nivel === 3) return 'Chave validada';
+    return 'Tudo certo';
+  }
+  if (res === 'chave_invalida') return 'Chave inválida';
+  if (res === 'sem_permissao') return 'Chave sem permissão';
+  if (res === 'limite') return 'Limite de uso atingido';
+  if (res === 'sem_alcance') return 'Serviço offline ou inacessível';
+  if (res === 'nao_testado') return 'Ainda não verificado';
+  if (nivel === 1) return 'Configuração ausente';
+  return 'Falha na verificação';
+}
+
+export function obterNomeNivelHumano(nivel: number): string {
+  if (nivel === 1) return 'Configuração';
+  if (nivel === 2) return 'Disponibilidade';
+  if (nivel === 3) return 'Autenticação';
+  return 'Verificação';
 }
 
 const DESCRICOES_CONEXAO: Record<string, string> = {
@@ -114,27 +194,16 @@ export function verificarServicoObsoleto(
 ): StatusObsolescencia {
   const sId = (servico.id || '').toLowerCase();
   const sNome = servico.nome.toLowerCase();
-
-  // 1. Alertas gravados na ficha
-  const alerta = alertas.find(
-    (a) =>
-      a.tipo === 'obsoleto' &&
-      (a.servico.toLowerCase() === sId || a.servico.toLowerCase() === sNome)
-  );
-  if (alerta) {
-    return { obsoleto: true, mensagem: alerta.mensagem };
-  }
-
-  // 2. Sinais de dependência marcados com (obsoleto)
-  const sinalObsoleto = servico.sinais.find(
-    (s) => s.tipo === 'dependencia' && s.valor.toLowerCase().includes('obsoleto')
-  );
-  if (sinalObsoleto) {
-    return { obsoleto: true, mensagem: `Usa pacote descontinuado: ${sinalObsoleto.valor}` };
-  }
-
-  // 3. Cruzamento direto com dependenciasObsoletas do catálogo
   const entradaCat = encontrarEntradaCatalogo(servico, catalogo);
+
+  const extrairNomePacoteDoSinal = (valor: string): string => {
+    const semTag = valor.replace(/\s*\(obsoleto\)\s*/i, '').trim();
+    const matchScoped = semTag.match(/^(@[^/]+\/[^@\s]+)/);
+    if (matchScoped) return matchScoped[1];
+    return semTag.split('@')[0].trim();
+  };
+
+  // 1. Cruzamento direto com dependenciasObsoletas do catálogo (prioritário por trazer data e nome exato)
   if (entradaCat?.sinais?.dependenciasObsoletas) {
     for (const itemObs of entradaCat.sinais.dependenciasObsoletas) {
       const nomeObs = typeof itemObs === 'string' ? itemObs : itemObs.nome;
@@ -143,7 +212,7 @@ export function verificarServicoObsoleto(
 
       const sinal = servico.sinais.find((s) => {
         if (s.tipo !== 'dependencia') return false;
-        const dep = s.valor.split('@')[0].trim();
+        const dep = extrairNomePacoteDoSinal(s.valor);
         return (
           dep === nomeObs ||
           (nomeObs.endsWith('*') && dep.startsWith(nomeObs.slice(0, -1)))
@@ -151,13 +220,53 @@ export function verificarServicoObsoleto(
       });
 
       if (sinal) {
+        const pacoteAntigo = extrairNomePacoteDoSinal(sinal.valor) || nomeObs;
+        const pacoteRecomendado = resolverPacoteRecomendado(pacoteAntigo, servico, entradaCat);
         return {
           obsoleto: true,
-          mensagem: `Pacote obsoleto '${nomeObs}'${dataObs ? ` (descontinuado em ${dataObs})` : ''}${motivoObs ? `: ${motivoObs}` : ''}`,
+          mensagem: `Pacote obsoleto '${pacoteAntigo}'${dataObs ? ` (descontinuado em ${dataObs})` : ''}${motivoObs ? `: ${motivoObs}` : ''}`,
           dataDescontinuacao: dataObs,
+          pacoteAntigo,
+          pacoteRecomendado,
+          promptCorrecaoIa: montarPromptCorrecaoIa(pacoteAntigo, pacoteRecomendado, servico.nome),
         };
       }
     }
+  }
+
+  // 2. Sinais de dependência marcados com (obsoleto)
+  const sinalObsoleto = servico.sinais.find(
+    (s) => s.tipo === 'dependencia' && s.valor.toLowerCase().includes('obsoleto')
+  );
+  if (sinalObsoleto) {
+    const pacoteAntigo = extrairNomePacoteDoSinal(sinalObsoleto.valor);
+    const pacoteRecomendado = resolverPacoteRecomendado(pacoteAntigo, servico, entradaCat);
+    return {
+      obsoleto: true,
+      mensagem: `Usa pacote descontinuado: ${sinalObsoleto.valor}`,
+      pacoteAntigo,
+      pacoteRecomendado,
+      promptCorrecaoIa: montarPromptCorrecaoIa(pacoteAntigo, pacoteRecomendado, servico.nome),
+    };
+  }
+
+  // 3. Alertas gravados na ficha
+  const alerta = alertas.find(
+    (a) =>
+      a.tipo === 'obsoleto' &&
+      (a.servico.toLowerCase() === sId || a.servico.toLowerCase() === sNome)
+  );
+  if (alerta) {
+    const matchPkg = alerta.mensagem.match(/['`]([^'`]+)['`]/);
+    const pacoteAntigo = matchPkg ? matchPkg[1] : undefined;
+    const pacoteRecomendado = resolverPacoteRecomendado(pacoteAntigo, servico, entradaCat);
+    return {
+      obsoleto: true,
+      mensagem: alerta.mensagem,
+      pacoteAntigo,
+      pacoteRecomendado,
+      promptCorrecaoIa: montarPromptCorrecaoIa(pacoteAntigo, pacoteRecomendado, servico.nome),
+    };
   }
 
   return { obsoleto: false };

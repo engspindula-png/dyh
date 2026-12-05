@@ -1300,6 +1300,236 @@ body {
   background: linear-gradient(90deg, #06b6d4, #10b981);
 }
 
+/* Tooltips de ajuda (?) discretos */
+.help-tooltip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: rgba(148, 163, 184, 0.16);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #cbd5e1;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: help;
+  flex-shrink: 0;
+}
+
+.help-tooltip:hover {
+  background-color: rgba(56, 189, 248, 0.22);
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+/* Resumo Prático na Sidebar */
+.resumo-pratico-card {
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.85) 0%, rgba(17, 24, 39, 0.95) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 10px;
+  padding: 14px;
+}
+
+.resumo-pratico-texto {
+  font-size: 12.5px;
+  color: #e2e8f0;
+  line-height: 1.5;
+}
+
+.resumo-pratico-texto code {
+  font-family: var(--font-mono);
+  background-color: rgba(0, 0, 0, 0.35);
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: #6ee7b7;
+  font-size: 11.5px;
+}
+
+.resumo-obsoleto-alert {
+  width: 100%;
+  text-align: left;
+  background-color: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  border-left: 3px solid #ef4444;
+  border-radius: 7px;
+  padding: 9px 11px;
+  color: #fecaca;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 1.4;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.resumo-obsoleto-alert:hover {
+  background-color: rgba(239, 68, 68, 0.22);
+  border-color: #f87171;
+}
+
+/* Bloco Guia para IA (CLAUDE.md) */
+.guia-ia-card {
+  background: linear-gradient(135deg, rgba(30, 27, 75, 0.72), rgba(17, 24, 39, 0.92));
+  border: 1px solid rgba(139, 92, 246, 0.4);
+  border-radius: 10px;
+  padding: 14px;
+}
+
+.guia-ia-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.btn-guia-ia-primary {
+  width: 100%;
+  background: linear-gradient(135deg, #7c3aed, #4f46e5);
+  border: 1px solid rgba(167, 139, 250, 0.6);
+  color: #ffffff;
+  border-radius: 7px;
+  padding: 9px 12px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 12px rgba(109, 40, 217, 0.35);
+}
+
+.btn-guia-ia-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #6d28d9, #4338ca);
+  transform: translateY(-1px);
+}
+
+.btn-guia-ia-primary.copiado {
+  background: linear-gradient(135deg, #059669, #047857);
+  border-color: #34d399;
+}
+
+.btn-guia-ia-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-guia-ia-download {
+  align-self: flex-end;
+  background: transparent;
+  border: 1px solid rgba(139, 92, 246, 0.4);
+  color: #c4b5fd;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-guia-ia-download:hover:not(:disabled) {
+  background-color: rgba(139, 92, 246, 0.2);
+  color: #ffffff;
+}
+
+.guia-ia-hint {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+/* Card de serviço obsoleto na lista */
+.servico-card.status-obsoleto {
+  border-left: 3px solid #ef4444;
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+/* Alerta obsoleto acionável na Camada 2 */
+.alerta-obsoleto-bloco {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.alerta-subtitulo {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #fecaca;
+}
+
+.alerta-troca-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  background-color: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+.alerta-troca-label,
+.alerta-troca-arrow {
+  color: #e2e8f0;
+  font-weight: 600;
+}
+
+.pkg-pill {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.pkg-pill.old {
+  background-color: rgba(239, 68, 68, 0.25);
+  color: #fca5a5;
+  text-decoration: line-through;
+}
+
+.pkg-pill.new {
+  background-color: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+}
+
+.btn-copiar-prompt-ia {
+  margin-top: 4px;
+  width: 100%;
+  background: linear-gradient(135deg, #dc2626, #b91c1c);
+  border: 1px solid #f87171;
+  color: #ffffff;
+  border-radius: 7px;
+  padding: 8px 12px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: all 0.18s ease;
+}
+
+.btn-copiar-prompt-ia:hover {
+  background: linear-gradient(135deg, #b91c1c, #991b1b);
+  transform: translateY(-1px);
+}
+
+.btn-copiar-prompt-ia.copiado {
+  background: linear-gradient(135deg, #059669, #047857);
+  border-color: #34d399;
+}
+
 
 
 

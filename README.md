@@ -14,12 +14,12 @@ Além da visualização humana, o StackAtlas atua como uma **camada de contexto 
 
 ## 🌟 Principais Recursos
 
-### 1. Mapa de Arquitetura Interativo em 4 Camadas
-- **Camada 1 (Visão Geral):** Projeto no centro cercado por serviços externos com ícones oficiais e cores da marca (`simple-icons`). Setas contínuas indicam confiança alta (`certo`), setas tracejadas indicam `provável`. Agrupamento inteligente para no máximo 6 a 8 nós (com nó "Módulos Internos").
-- **Regra de Ouro de Obsolescência:** Pacotes descontinuados pelo fornecedor (ex: `aws-sdk v2`, `@google/generative-ai`) geram setas vermelhas de alerta e **nunca** são escondidos pelo agrupamento.
-- **Camada 2 (Foco no Serviço):** Ao clicar em um nó, o painel lateral detalha as variáveis de ambiente necessárias (com badges `Obrigatória` e `Opcional`), link oficial de cadastro no dashboard do fornecedor e alertas de depreciação com data de descontinuação.
-- **Camada 3 (Módulos Internos):** Ao clicar no nó de agrupamento, detalha pacotes, bibliotecas e tecnologias particionadas por subgrupos em monorepos (ex: `packages/core`, `packages/web`).
-- **Camada 4 (Explicação das Conexões):** Ao clicar em qualquer seta conectora, exibe um card flutuante com a finalidade da conexão em uma única frase simples, sem código.
+### 1. Mapa de Arquitetura Interativo (Rede Neural & Radial Clássico)
+- **Visualização em Rede Neural Artificial (Feedforward):** modo padrão que organiza o projeto em 4 colunas da esquerda para a direita (`Módulos/Pastas Internas` → `Núcleo do Projeto` → `Categorias` → `Serviços Externos`), com sinapses curvas Bézier, impulsos animados, propagação de ativação no hover/seleção, expansão inline de pacotes locais e Pan & Zoom nativo em SVG.
+- **Visualização Radial Clássica:** alternável a qualquer momento no topo do mapa (preferência salva no navegador), mantendo o projeto no centro cercado pelos serviços externos com ícones oficiais (`simple-icons`) e agrupamento inteligente.
+- **Regra de Ouro de Obsolescência + Correção com IA:** pacotes descontinuados pelo fornecedor (ex: `aws-sdk` v2, `@google/generative-ai`) geram alertas em vermelho que **nunca** são escondidos. Ao clicar no serviço, a Sidebar mostra o que está acontecendo, qual pacote substituir e um botão **"Copiar prompt para IA corrigir"** pronto para colar no Claude Code, Cursor ou Copilot.
+- **Interface Web Completa:** analise novos repositórios públicos, privados ou pastas locais direto pelo botão **`+ Nova Análise`**, remova fichas antigas com **`Excluir`**, verifique se os serviços estão online e copie ou baixe o guia **`CLAUDE.md`** com um clique (**"Copiar Regras para IA (CLAUDE.md)"**).
+- **4 Camadas Interativas:** Visão Geral (Camada 1), Foco no Serviço com variáveis `.env` e link oficial (Camada 2), Expansão de Módulos Internos em monorepos (Camada 3) e Explicação das Conexões em frase simples ao clicar em qualquer seta/sinapse (Camada 4).
 
 ### 2. Camada para IA de Programação (`CLAUDE.md`)
 - Gera arquivos ultracompactos de contexto para agentes de IA sem sobrecarregar a janela de tokens.
@@ -48,7 +48,7 @@ Além da visualização humana, o StackAtlas atua como uma **camada de contexto 
 Clone o repositório e instale as dependências usando os workspaces do npm:
 
 ```bash
-git clone https://github.com/stackatlas/stackatlas.git
+git clone https://github.com/engspindula-png/stackatlas.git
 cd stackatlas
 
 # Instala dependências de todos os pacotes (packages/core e packages/web)

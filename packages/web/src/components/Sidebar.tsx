@@ -1,14 +1,18 @@
 import React, { useState } from 'react';
 import type { Ficha, ServicoFicha, ItemTesteResultado, EntradaCatalogoInfo } from '../types.js';
+import { exportarGuiaIaApi } from '../api.js';
 import { obterIconeServico } from '../utils/icons.js';
 import {
   encontrarEntradaCatalogo,
   filtrarVariaveisDoServico,
+  obterNomeNivelHumano,
+  obterRotuloTesteHumano,
   verificarServicoObsoleto,
 } from '../graph/serviceAnalysis.js';
 
 interface SidebarProps {
   ficha: Ficha | null;
+  arquivoFicha?: string;
   servicoFocado?: ServicoFicha | null;
   aoSelecionarServico?: (servico: ServicoFicha | null) => void;
   aoLimparFoco?: () => void;
@@ -16,10 +20,44 @@ interface SidebarProps {
   testesEstado?: Record<string, ItemTesteResultado>;
   aoTestar?: (chaveAnthropic?: string) => Promise<void> | void;
   testando?: boolean;
+  aoNotificar?: (mensagem: string) => void;
+}
+
+const TOOLTIP_CONFIANCA =
+  'Certo = confirmado por 2 ou mais pistas (ex: biblioteca instalada + variável .env). Provável = apenas 1 pista encontrada no código.';
+const TOOLTIP_VARIAVEIS =
+  'Chaves, tokens e endereços que você precisa configurar no arquivo .env para o projeto se conectar a este serviço.';
+const TOOLTIP_MODULOS =
+  'Pastas, pacotes e bibliotecas internas que fazem parte do código deste repositório (fora dos serviços externos em nuvem).';
+
+async function copiarTextoClipboard(texto: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(texto);
+      return true;
+    }
+  } catch {
+    // tenta fallback abaixo
+  }
+  try {
+    const area = document.createElement('textarea');
+    area.value = texto;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.focus();
+    area.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(area);
+    return ok;
+  } catch {
+    return false;
+  }
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
   ficha,
+  arquivoFicha,
   servicoFocado,
   aoSelecionarServico,
   aoLimparFoco,
@@ -27,8 +65,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
   testesEstado = {},
   aoTestar,
   testando = false,
+  aoNotificar,
 }) => {
   const [chaveAnthropic, setChaveAnthropic] = useState<string>('');
+  const [exportandoIa, setExportandoIa] = useState<boolean>(false);
+  const [guiaIaCopiado, setGuiaIaCopiado] = useState<boolean>(false);
+  const [promptObsoletoCopiado, setPromptObsoletoCopiado] = useState<boolean>(false);
 
   if (!ficha) {
     return (
@@ -40,20 +82,68 @@ export const Sidebar: React.FC<SidebarProps> = ({
     );
   }
 
+  const aoCopiarGuiaIa = async () => {
+    if (!arquivoFicha || exportandoIa) return;
+    try {
+      setExportandoIa(true);
+      const res = await exportarGuiaIaApi(arquivoFicha);
+      const copiado = await copiarTextoClipboard(res.markdown);
+      if (copiado) {
+        setGuiaIaCopiado(true);
+        setTimeout(() => setGuiaIaCopiado(false), 2600);
+        aoNotificar?.('✓ Regras para IA (CLAUDE.md) copiadas para a área de transferência!');
+      } else {
+        aoNotificar?.('Não foi possível copiar automaticamente. Use o botão "Baixar .md".');
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Falha ao gerar guia CLAUDE.md';
+      aoNotificar?.(`Erro ao exportar guia para IA: ${msg}`);
+    } finally {
+      setExportandoIa(false);
+    }
+  };
+
+  const aoBaixarGuiaIa = async () => {
+    if (!arquivoFicha || exportandoIa) return;
+    try {
+      setExportandoIa(true);
+      const res = await exportarGuiaIaApi(arquivoFicha);
+      const blob = new Blob([res.markdown], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = res.nomeArquivo || 'CLAUDE.md';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      aoNotificar?.(`✓ Arquivo ${res.nomeArquivo || 'CLAUDE.md'} baixado com sucesso!`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Falha ao baixar CLAUDE.md';
+      aoNotificar?.(`Erro ao baixar guia para IA: ${msg}`);
+    } finally {
+      setExportandoIa(false);
+    }
+  };
+
+  const aoCopiarPromptCorrecao = async (prompt: string) => {
+    const ok = await copiarTextoClipboard(prompt);
+    if (ok) {
+      setPromptObsoletoCopiado(true);
+      setTimeout(() => setPromptObsoletoCopiado(false), 2600);
+      aoNotificar?.('✓ Prompt de correção copiado! Cole na sua IA de código.');
+    }
+  };
+
   // ==========================================
   // CAMADA 2: Detalhes do Serviço Focado
   // ==========================================
   if (servicoFocado) {
-    // Obtém entrada correspondente no catálogo
     const entradaCat = encontrarEntradaCatalogo(servicoFocado, catalogo);
     const icone = obterIconeServico(servicoFocado.id || servicoFocado.nome, entradaCat?.icone);
     const ehCerto = servicoFocado.confianca === 'certo';
     const teste = servicoFocado.id ? testesEstado[servicoFocado.id] : undefined;
-
-    // Valida se o serviço é obsoleto
     const statusObs = verificarServicoObsoleto(servicoFocado, ficha.alertas, catalogo);
-
-    // Filtra variáveis deste serviço dinamicamente a partir da ficha e do catálogo
     const variaveisDoServico = filtrarVariaveisDoServico(
       servicoFocado,
       ficha.variaveis,
@@ -90,31 +180,64 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <span className={`badge-confianca ${ehCerto ? 'certo' : 'provavel'}`}>
-              {ehCerto ? '✓ CONFIANÇA CERTA (2+ SINAIS)' : '? CONFIANÇA PROVÁVEL (1 SINAL)'}
+            <span
+              className={`badge-confianca ${ehCerto ? 'certo' : 'provavel'}`}
+              title={TOOLTIP_CONFIANCA}
+            >
+              {ehCerto ? '✓ CONFIRMADO (2+ PISTAS)' : '? PROVÁVEL (1 PISTA)'}
             </span>
-            {servicoFocado.catalogado && (
-              <span className="badge-visibilidade" style={{ backgroundColor: 'rgba(59, 130, 246, 0.2)', color: '#93c5fd' }}>
-                CATALOGADO V1
-              </span>
-            )}
+            <span className="help-tooltip" title={TOOLTIP_CONFIANCA} aria-label={TOOLTIP_CONFIANCA}>
+              ?
+            </span>
           </div>
         </div>
 
-        {/* Alerta de Obsolescência (se aplicável) */}
+        {/* Alerta de Obsolescência Acionável (se aplicável) */}
         {statusObs.obsoleto && (
           <div className="sidebar-section">
             <div className="alerta-obsoleto-card">
               <div className="alerta-obsoleto-titulo">
-                <span>⚠️ Alerta de Obsolescência</span>
+                <span>⚠️ Biblioteca Antiga / Descontinuada</span>
               </div>
-              <p className="alerta-obsoleto-msg">
-                {statusObs.mensagem || 'Este serviço utiliza pacotes descontinuados ou em processo de desativação.'}
-              </p>
-              {statusObs.dataDescontinuacao && (
-                <span className="alerta-descontinuacao">
-                  Data de descontinuação: <strong>{statusObs.dataDescontinuacao}</strong>
-                </span>
+
+              <div className="alerta-obsoleto-bloco">
+                <span className="alerta-subtitulo">O que está acontecendo:</span>
+                <p className="alerta-obsoleto-msg">
+                  Este projeto usa uma versão antiga desta biblioteca que foi descontinuada.
+                </p>
+                {statusObs.dataDescontinuacao && (
+                  <span className="alerta-descontinuacao">
+                    Descontinuada em: <strong>{statusObs.dataDescontinuacao}</strong>
+                  </span>
+                )}
+              </div>
+
+              <div className="alerta-obsoleto-bloco">
+                <span className="alerta-subtitulo">Como resolver:</span>
+                <div className="alerta-troca-box">
+                  <span className="alerta-troca-label">Trocar</span>
+                  <code className="pkg-pill old">
+                    {statusObs.pacoteAntigo || 'pacote antigo'}
+                  </code>
+                  <span className="alerta-troca-arrow">&rarr; por</span>
+                  <code className="pkg-pill new">
+                    {statusObs.pacoteRecomendado || `SDK atual de ${servicoFocado.nome}`}
+                  </code>
+                </div>
+              </div>
+
+              {statusObs.promptCorrecaoIa && (
+                <button
+                  type="button"
+                  className={`btn-copiar-prompt-ia ${promptObsoletoCopiado ? 'copiado' : ''}`}
+                  onClick={() => aoCopiarPromptCorrecao(statusObs.promptCorrecaoIa!)}
+                  title="Copia um comando pronto para colar no Claude Code, Cursor ou Copilot"
+                >
+                  <span>{promptObsoletoCopiado ? '✓' : '✨'}</span>
+                  <span>
+                    {promptObsoletoCopiado ? 'Copiado!' : 'Copiar prompt para IA corrigir'}
+                  </span>
+                </button>
               )}
             </div>
           </div>
@@ -127,7 +250,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
           <div className="cadastro-action-card">
             <div>
-              <p style={{ fontSize: '12px', fontWeight: 600, color: '#f3f4f6' }}>Criar conta ou acessar dashboard:</p>
+              <p style={{ fontSize: '12px', fontWeight: 600, color: '#f3f4f6' }}>
+                Criar conta ou acessar painel:
+              </p>
               {linkSite && (
                 <a href={linkSite} target="_blank" rel="noopener noreferrer" className="site-sec-link">
                   Site oficial ({servicoFocado.nome}) ↗
@@ -148,13 +273,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Variáveis de Ambiente do Serviço */}
         <div className="sidebar-section">
           <div className="section-title-row">
-            <h3 className="section-title">Variáveis de Ambiente</h3>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <h3 className="section-title">Variáveis de Ambiente (.env)</h3>
+              <span
+                className="help-tooltip"
+                title={TOOLTIP_VARIAVEIS}
+                aria-label={TOOLTIP_VARIAVEIS}
+              >
+                ?
+              </span>
+            </div>
             <span className="section-count">{variaveisDoServico.length}</span>
           </div>
 
           {variaveisDoServico.length === 0 ? (
             <p className="empty-hint">
-              Nenhuma variável de ambiente necessária ou declarada para este serviço no repositório.
+              Nenhuma chave ou variável de ambiente (.env) foi encontrada para este serviço no repositório.
             </p>
           ) : (
             <div className="variaveis-lista">
@@ -173,7 +307,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     {v.descricao && (
                       <p style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>{v.descricao}</p>
                     )}
-                    <span className="variavel-origem">Origem: {v.arquivo}</span>
+                    <span className="variavel-origem">Arquivo: {v.arquivo}</span>
                   </div>
                 );
               })}
@@ -181,10 +315,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
           )}
         </div>
 
-        {/* Sinais Detectados */}
+        {/* Onde foi encontrado no projeto */}
         <div className="sidebar-section">
           <div className="section-title-row">
-            <h3 className="section-title">Sinais Identificados</h3>
+            <h3 className="section-title">Onde foi encontrado</h3>
             <span className="section-count">{servicoFocado.sinais.length}</span>
           </div>
           <div className="sinais-container">
@@ -199,11 +333,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         </div>
 
-        {/* Teste de Conexão */}
+        {/* Última Verificação de Conexão */}
         {teste && (
           <div className="sidebar-section">
             <div className="section-title-row">
-              <h3 className="section-title">Último Teste de Conexão</h3>
+              <h3 className="section-title">Última Verificação</h3>
             </div>
             <div
               style={{
@@ -217,7 +351,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Nível {teste.nivel}</span>
+                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                  {obterNomeNivelHumano(teste.nivel)}
+                </span>
                 <span
                   style={{
                     fontSize: '11px',
@@ -231,7 +367,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     color: teste.resultado === 'ok' ? '#10b981' : '#f87171',
                   }}
                 >
-                  {teste.resultado.toUpperCase()}
+                  {obterRotuloTesteHumano(teste.nivel, teste.resultado)}
                 </span>
               </div>
               <p style={{ fontSize: '12px', color: 'var(--text-main)' }}>{teste.detalhe}</p>
@@ -255,6 +391,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const commitCurto = ficha.repo.commit.slice(0, 7);
   const temAnthropic = ficha.servicos.some((s) => s.id?.toLowerCase() === 'anthropic');
+  const totalServicos = ficha.servicos.length;
+  const totalVariaveis = (ficha.variaveis || []).length;
+  const servicosObsoletos = ficha.servicos.filter(
+    (s) => verificarServicoObsoleto(s, ficha.alertas, catalogo).obsoleto
+  );
 
   return (
     <aside className="sidebar" aria-label="Painel de detalhes da ficha">
@@ -281,11 +422,89 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       </div>
 
-      {/* Seção de Testes de Conexão */}
+      {/* Resumo Prático para o usuário */}
+      <div className="sidebar-section resumo-pratico-card">
+        <div className="section-title-row">
+          <h3 className="section-title">Resumo Prático</h3>
+        </div>
+        <p className="resumo-pratico-texto">
+          Este projeto usa{' '}
+          <strong>
+            {totalServicos} {totalServicos === 1 ? 'serviço externo' : 'serviços externos'}
+          </strong>{' '}
+          e pede{' '}
+          <strong>
+            {totalVariaveis} {totalVariaveis === 1 ? 'chave/configuração' : 'chaves/configurações'}
+          </strong>{' '}
+          no arquivo <code>.env</code> para rodar.
+        </p>
+
+        {servicosObsoletos.length > 0 && (
+          <button
+            type="button"
+            className="resumo-obsoleto-alert"
+            onClick={() => aoSelecionarServico?.(servicosObsoletos[0])}
+            title="Clique para abrir o serviço com alerta e copiar o comando de correção"
+          >
+            <span>⚠️</span>
+            <span>
+              <strong>
+                {servicosObsoletos.length}{' '}
+                {servicosObsoletos.length === 1
+                  ? 'biblioteca antiga encontrada'
+                  : 'bibliotecas antigas encontradas'}
+              </strong>{' '}
+              — clique no item em vermelho para copiar o comando de correção.
+            </span>
+          </button>
+        )}
+      </div>
+
+      {/* Exportar Guia para IA (CLAUDE.md) */}
+      {arquivoFicha && (
+        <div className="sidebar-section guia-ia-card">
+          <div className="section-title-row">
+            <h3 className="section-title">Guia para IA de Código</h3>
+            <span className="section-count">CLAUDE.md</span>
+          </div>
+
+          <div className="guia-ia-actions">
+            <button
+              type="button"
+              className={`btn-guia-ia-primary ${guiaIaCopiado ? 'copiado' : ''}`}
+              onClick={aoCopiarGuiaIa}
+              disabled={exportandoIa}
+            >
+              <span>{guiaIaCopiado ? '✓' : '🤖'}</span>
+              <span>
+                {exportandoIa
+                  ? 'Gerando guia...'
+                  : guiaIaCopiado
+                  ? 'Copiado!'
+                  : 'Copiar Regras para IA (CLAUDE.md)'}
+              </span>
+            </button>
+            <button
+              type="button"
+              className="btn-guia-ia-download"
+              onClick={aoBaixarGuiaIa}
+              disabled={exportandoIa}
+              title="Baixar arquivo CLAUDE.md para colocar na raiz do projeto"
+            >
+              ⬇ Baixar .md
+            </button>
+          </div>
+
+          <p className="guia-ia-hint">
+            Cole este guia na sua IA de código para ela entender o projeto sem sugerir pacotes velhos.
+          </p>
+        </div>
+      )}
+
+      {/* Seção: Verificar Conexões (em linguagem humana) */}
       <div className="sidebar-section">
         <div className="section-title-row">
-          <h3 className="section-title">Testes de Conexão</h3>
-          <span className="section-count">Níveis 1 a 3</span>
+          <h3 className="section-title">Verificar Conexões</h3>
         </div>
         <div
           style={{
@@ -298,18 +517,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
             gap: '10px',
           }}
         >
-          <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-            Valida existência de variáveis, alcance DNS e autenticação direta via <code>127.0.0.1</code>.
+          <p style={{ fontSize: '12px', color: 'var(--text-muted)', lineHeight: '1.45' }}>
+            Checa se os serviços estão online e se sua chave de acesso funciona (nada é salvo no disco).
           </p>
 
           {temAnthropic && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
               <label style={{ fontSize: '11px', color: 'var(--text-dim)' }}>
-                Chave da Anthropic (Nível 3):
+                Chave da Anthropic (opcional, usada apenas agora):
               </label>
               <input
                 type="password"
-                placeholder="sk-ant-... (somente em memória)"
+                placeholder="sk-ant-... (nunca gravada em arquivo)"
                 value={chaveAnthropic}
                 onChange={(e) => setChaveAnthropic(e.target.value)}
                 style={{
@@ -343,26 +562,35 @@ export const Sidebar: React.FC<SidebarProps> = ({
               gap: '8px',
             }}
           >
-            {testando ? 'Testando Conexões...' : '⚡ Testar Conexões (Níveis 1-3)'}
+            {testando ? 'Verificando serviços...' : '⚡ Verificar Conexões'}
           </button>
         </div>
       </div>
 
-      {/* Lista de Serviços Catalogados */}
+      {/* Lista de Serviços Externos */}
       <div className="sidebar-section">
         <div className="section-title-row">
-          <h3 className="section-title">Serviços Catalogados</h3>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <h3 className="section-title">Serviços Externos</h3>
+            <span
+              className="help-tooltip"
+              title={TOOLTIP_CONFIANCA}
+              aria-label={TOOLTIP_CONFIANCA}
+            >
+              ?
+            </span>
+          </div>
           <span className="section-count">{ficha.servicos.length}</span>
         </div>
 
         {ficha.servicos.length === 0 ? (
           <div style={{ backgroundColor: 'rgba(0,0,0,0.25)', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <p className="empty-hint" style={{ margin: 0 }}>
-              Nenhum serviço externo do Catálogo v1 (ex: Supabase, Turso, Stripe, Anthropic) foi identificado nas dependências diretas deste projeto.
+              Nenhum serviço externo catalogado (como Supabase, Turso, Stripe ou Anthropic) foi encontrado diretamente neste projeto.
             </p>
             {ficha.naoIdentificados && ficha.naoIdentificados.length > 0 && (
               <p style={{ fontSize: '11.5px', color: '#c4b5fd', margin: 0, lineHeight: '1.4' }}>
-                ✓ <strong>{ficha.naoIdentificados.length} tecnologias</strong> foram detectadas no repositório. Clique no nó <strong>Módulos Internos</strong> no mapa para visualizá-las.
+                ✓ <strong>{ficha.naoIdentificados.length} tecnologias locais</strong> foram detectadas. Clique em um módulo à esquerda no mapa para expandi-las.
               </p>
             )}
           </div>
@@ -376,29 +604,38 @@ export const Sidebar: React.FC<SidebarProps> = ({
               return (
                 <div
                   key={idx}
-                  className={`servico-card ${ehCerto ? 'confianca-certo' : 'confianca-provavel'}`}
+                  className={`servico-card ${
+                    statusObs.obsoleto
+                      ? 'status-obsoleto'
+                      : ehCerto
+                      ? 'confianca-certo'
+                      : 'confianca-provavel'
+                  }`}
                   style={{ cursor: 'pointer' }}
                   onClick={() => aoSelecionarServico?.(s)}
-                  title="Clique para ver os detalhes completos deste serviço"
+                  title="Clique para ver detalhes, chaves .env e ações recomendadas"
                 >
                   <div className="servico-header">
                     <div className="servico-identificacao">
                       <strong className="servico-nome">{s.nome}</strong>
                       <span className="servico-cat">{s.categoria} / {s.subcategoria}</span>
                     </div>
-                    <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', gap: '4px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                       {statusObs.obsoleto && (
                         <span style={{ fontSize: '10px', background: '#ef4444', color: '#fff', padding: '2px 6px', borderRadius: '4px', fontWeight: 700 }}>
                           ⚠ OBSOLETO
                         </span>
                       )}
-                      <span className={`badge-confianca ${ehCerto ? 'certo' : 'provavel'}`}>
+                      <span
+                        className={`badge-confianca ${ehCerto ? 'certo' : 'provavel'}`}
+                        title={TOOLTIP_CONFIANCA}
+                      >
                         {ehCerto ? '✓ CERTO' : '? PROVÁVEL'}
                       </span>
                     </div>
                   </div>
 
-                  {/* Status do Teste de Conexão */}
+                  {/* Status da Verificação de Conexão em linguagem humana */}
                   {teste && (
                     <div
                       style={{
@@ -411,7 +648,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         justifyContent: 'space-between',
                       }}
                     >
-                      <span style={{ color: 'var(--text-muted)' }}>Nível {teste.nivel}:</span>
+                      <span style={{ color: 'var(--text-muted)' }}>
+                        {obterNomeNivelHumano(teste.nivel)}:
+                      </span>
                       <span
                         style={{
                           fontWeight: 700,
@@ -423,14 +662,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
                               : '#f59e0b',
                         }}
                       >
-                        {teste.resultado.toUpperCase()}
+                        {obterRotuloTesteHumano(teste.nivel, teste.resultado)}
                       </span>
                     </div>
                   )}
 
-                  {/* Lista de Sinais Resumida */}
+                  {/* Lista resumida de onde foi encontrado */}
                   <div className="sinais-container">
-                    <span className="sinais-label">Sinais identificados:</span>
+                    <span className="sinais-label">Onde foi encontrado:</span>
                     {s.sinais.map((sinal, sIdx) => (
                       <div key={sIdx} className="sinal-item">
                         <span className={`sinal-tipo tipo-${sinal.tipo}`}>{sinal.tipo}</span>
@@ -447,11 +686,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
       </div>
 
-      {/* Lista de Tecnologias Genéricas */}
+      {/* Lista de Tecnologias Locais / Módulos Internos */}
       {ficha.naoIdentificados && ficha.naoIdentificados.length > 0 && (
         <div className="sidebar-section">
           <div className="section-title-row">
-            <h3 className="section-title">Tecnologias Gerais Detectadas</h3>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <h3 className="section-title">Módulos Internos &amp; Bibliotecas</h3>
+              <span
+                className="help-tooltip"
+                title={TOOLTIP_MODULOS}
+                aria-label={TOOLTIP_MODULOS}
+              >
+                ?
+              </span>
+            </div>
             <span className="section-count">{ficha.naoIdentificados.length}</span>
           </div>
           <div className="tech-tags-grid">

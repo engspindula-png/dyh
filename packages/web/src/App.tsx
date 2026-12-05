@@ -397,6 +397,7 @@ export const App: React.FC = () => {
 
         <Sidebar
           ficha={fichaAtiva}
+          arquivoFicha={fichaAtivaItem?.arquivo}
           servicoFocado={servicoSelecionado}
           aoSelecionarServico={setServicoSelecionado}
           aoLimparFoco={() => setServicoSelecionado(null)}
@@ -404,6 +405,7 @@ export const App: React.FC = () => {
           testesEstado={testesEstado}
           aoTestar={aoTestarConexoes}
           testando={testando}
+          aoNotificar={exibirToast}
         />
       </div>
 

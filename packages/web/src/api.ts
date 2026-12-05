@@ -209,4 +209,36 @@ export async function excluirFichaApi(
   return await res.json();
 }
 
+export interface RespostaExportarIaApi {
+  markdown: string;
+  nomeArquivo: string;
+}
+
+/**
+ * Gera o conteúdo Markdown do CLAUDE.md para a ficha selecionada via servidor local.
+ */
+export async function exportarGuiaIaApi(
+  nomeArquivo: string
+): Promise<RespostaExportarIaApi> {
+  const rota = `/fichas/${encodeURIComponent(nomeArquivo)}/exportar-ia`;
+
+  let res = await fetch(`${API_BASE}${rota}`);
+  if (!res.ok) {
+    res = await fetch(`${DIRECT_BACKEND}${rota}`);
+  }
+
+  if (!res.ok) {
+    let detalhe = '';
+    try {
+      const errJson = await res.json();
+      detalhe = errJson.erro || '';
+    } catch {
+      detalhe = res.statusText;
+    }
+    throw new Error(detalhe || `Falha ao gerar guia para IA: ${res.status}`);
+  }
+
+  return await res.json();
+}
+
 
