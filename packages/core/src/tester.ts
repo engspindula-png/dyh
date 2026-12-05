@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { carregarCatalogo, type EntradaCatalogo } from './matcher.js';
+import { resolverDiretorioCatalogo } from './catalogPath.js';
 
 export type NivelTeste = 1 | 2 | 3;
 export type ResultadoTesteStatus =
@@ -31,10 +31,10 @@ export interface SolicitacaoTesteItem {
   variavelPreenchida?: boolean;
 }
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const MAX_REDIRECIONAMENTOS = 3;
 
-function resolverCatalogoDir(): string {
-  return path.resolve('catalog');
+function ehStatusRedirecionamento(status: number): boolean {
+  return status === 301 || status === 302 || status === 303 || status === 307 || status === 308;
 }
 
 /**
@@ -137,26 +137,81 @@ export async function executarTesteNivel2(
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 10000);
 
-    const response = await fetch(urlAlvo, {
-      method: 'GET',
-      headers: {
-        'User-Agent': 'StackAtlas/0.1.0 (Architecture Mapping)',
-      },
-      signal: controller.signal,
-      redirect: 'follow', // Segue redirecionamentos internos, mas validando domínios
-    });
+    try {
+      let urlAtual = urlAlvo;
+      let response: Response | null = null;
 
-    clearTimeout(timeoutId);
+      for (let salto = 0; salto <= MAX_REDIRECIONAMENTOS; salto++) {
+        response = await fetch(urlAtual, {
+          method: 'GET',
+          headers: {
+            'User-Agent': 'StackAtlas/0.1.0 (Architecture Mapping)',
+          },
+          signal: controller.signal,
+          redirect: 'manual',
+        });
 
-    // Se o serviço respondeu (alcance DNS e conexão HTTP bem-sucedidos)
-    return {
-      servicoId: servico.id,
-      servicoNome: servico.nome,
-      nivel: 2,
-      resultado: 'ok',
-      data: agora,
-      detalhe: `Domínio alcançável (status ${response.status})`,
-    };
+        if (!ehStatusRedirecionamento(response.status)) {
+          break;
+        }
+
+        const location = response.headers.get('location');
+        if (!location) {
+          break;
+        }
+
+        let proximaUrl: string;
+        try {
+          proximaUrl = new URL(location, urlAtual).toString();
+        } catch {
+          return {
+            servicoId: servico.id,
+            servicoNome: servico.nome,
+            nivel: 2,
+            resultado: 'erro',
+            data: agora,
+            detalhe: 'Redirecionamento bloqueado: cabeçalho Location inválido',
+          };
+        }
+
+        // Segurança (Seção 7.2): Recusar redirecionamento para outro domínio fora do catálogo
+        if (!validarDominioPermitido(proximaUrl, dominiosPermitidos)) {
+          return {
+            servicoId: servico.id,
+            servicoNome: servico.nome,
+            nivel: 2,
+            resultado: 'erro',
+            data: agora,
+            detalhe: 'Redirecionamento bloqueado para domínio não permitido no catálogo',
+          };
+        }
+
+        if (salto === MAX_REDIRECIONAMENTOS) {
+          return {
+            servicoId: servico.id,
+            servicoNome: servico.nome,
+            nivel: 2,
+            resultado: 'erro',
+            data: agora,
+            detalhe: 'Limite de redirecionamentos excedido',
+          };
+        }
+
+        urlAtual = proximaUrl;
+      }
+
+      // Se o serviço respondeu (alcance DNS e conexão HTTP bem-sucedidos)
+      return {
+        servicoId: servico.id,
+        servicoNome: servico.nome,
+        nivel: 2,
+        resultado: 'ok',
+        data: agora,
+        detalhe: `Domínio alcançável (status ${response?.status ?? 200})`,
+      };
+    } finally {
+      clearTimeout(timeoutId);
+    }
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     const detalheCurto = msg.includes('abort') ? 'Tempo limite de 10s excedido' : 'Falha de rede ou DNS';
@@ -179,7 +234,7 @@ export async function testarServico(
   solicitacao: SolicitacaoTesteItem,
   catalogoDir?: string
 ): Promise<ItemTesteResultado> {
-  const dir = catalogoDir || resolverCatalogoDir();
+  const dir = catalogoDir || resolverDiretorioCatalogo();
   const catalogo = await carregarCatalogo(dir);
   const entrada = catalogo.find(
     (c) => c.id.toLowerCase() === solicitacao.servicoId.toLowerCase()
@@ -272,9 +327,34 @@ export async function executarTesteNivel3(
           'User-Agent': 'StackAtlas/0.1.0',
         },
         signal: controller.signal,
+        redirect: 'manual',
       });
 
       clearTimeout(timeoutId);
+
+      if (ehStatusRedirecionamento(response.status)) {
+        const location = response.headers.get('location');
+        const destinoValido = location
+          ? (() => {
+              try {
+                return validarDominioPermitido(new URL(location, urlAlvo).toString(), dominiosPermitidos);
+              } catch {
+                return false;
+              }
+            })()
+          : false;
+
+        return {
+          servicoId: servico.id,
+          servicoNome: servico.nome,
+          nivel: 3,
+          resultado: 'erro',
+          data: agora,
+          detalhe: destinoValido
+            ? `Redirecionamento inesperado da API (status ${response.status})`
+            : 'Redirecionamento bloqueado para domínio não autorizado pelo catálogo',
+        };
+      }
 
       // Mapeamento estrito da Seção 7.2:
       // 200 é ok; 401 é chave inválida; 403 é sem permissão; 429 é limite; falha de rede/DNS é sem alcance

@@ -1,9 +1,8 @@
 #!/usr/bin/env node
-import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { resolverDiretorioCatalogo } from './catalogPath.js';
 import { withClonedRepo } from './downloader.js';
 import { analyzeRepository } from './detector.js';
 import { readEnvAndConfigs } from './configReader.js';
@@ -13,20 +12,6 @@ import { iniciarServidor } from './server.js';
 import { exportarContextoIa } from './aiExporter.js';
 
 const execFileAsync = promisify(execFile);
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-// Resolve o caminho do catálogo a partir da raiz do monorepo
-function resolverDiretorioCatalogo(): string {
-  let dirAtual = __dirname;
-  for (let i = 0; i < 6; i++) {
-    const candidate = path.join(dirAtual, 'catalog');
-    if (fs.existsSync(candidate)) {
-      return candidate;
-    }
-    dirAtual = path.dirname(dirAtual);
-  }
-  return path.resolve('catalog');
-}
 
 async function obterGitInfoLocal(repoPath: string): Promise<{ commit: string; branch: string }> {
   try {
@@ -70,13 +55,15 @@ export async function executarAnalise(
 
   const resolvedCatalog = options.catalogDir || resolverDiretorioCatalogo();
   const isGitRemote = alvo.startsWith('http://') || alvo.startsWith('https://') || alvo.startsWith('git@');
+  const usouToken = Boolean((options.token || (isGitRemote ? process.env.GITHUB_TOKEN : '') || '').trim());
+  const visibilidade: 'publico' | 'privado' = usouToken ? 'privado' : 'publico';
 
   if (isGitRemote) {
     console.log(`\n▶ Clonando repositório remoto: ${alvo}`);
     return await withClonedRepo(
       alvo,
       async ({ dir, commit, branch }) => {
-        return await processarAnalise(dir, alvo, commit, branch, resolvedCatalog);
+        return await processarAnalise(dir, alvo, commit, branch, resolvedCatalog, visibilidade);
       },
       {
         token: options.token,
@@ -87,7 +74,7 @@ export async function executarAnalise(
     const caminhoAbsoluto = path.resolve(alvo);
     console.log(`\n▶ Analisando diretório local: ${caminhoAbsoluto}`);
     const { commit, branch } = await obterGitInfoLocal(caminhoAbsoluto);
-    return await processarAnalise(caminhoAbsoluto, alvo, commit, branch, resolvedCatalog);
+    return await processarAnalise(caminhoAbsoluto, alvo, commit, branch, resolvedCatalog, visibilidade);
   }
 }
 
@@ -96,7 +83,8 @@ async function processarAnalise(
   urlOuCaminho: string,
   commit: string,
   branch: string,
-  catalogDir: string
+  catalogDir: string,
+  visibilidade: 'publico' | 'privado' = 'publico'
 ): Promise<ResultadoAnalise> {
   console.log('[1/4] Detectando tecnologias e dependências (Specfy + Leitor Próprio)...');
   const detectorResult = await analyzeRepository(dirAlvo);
@@ -121,7 +109,7 @@ async function processarAnalise(
       url: urlOuCaminho,
       commit,
       branch,
-      visibilidade: 'publico',
+      visibilidade,
       dono,
       nomeRepo,
     },

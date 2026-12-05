@@ -94,11 +94,23 @@ export async function iniciarServidor(options: ServidorOptions = {}): Promise<Se
   const porta = options.porta || 4173;
   const dirFichas = options.diretorioFichas || obterDiretorioFichasPadrao();
 
+  const ORIGEM_LOCAL_REGEX = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i;
+
   const server = http.createServer(async (req, res) => {
-    // Configura cabeçalhos CORS e JSON
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    // Segurança (Seção 8.2): CORS restrito apenas a origens locais (http://127.0.0.1:* e http://localhost:*)
+    const origin = req.headers.origin;
+    res.setHeader('Vary', 'Origin');
+
+    if (origin) {
+      if (!ORIGEM_LOCAL_REGEX.test(origin)) {
+        res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ erro: 'Origem não permitida pelo servidor local do StackAtlas.' }));
+        return;
+      }
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    }
 
     if (req.method === 'OPTIONS') {
       res.writeHead(204);

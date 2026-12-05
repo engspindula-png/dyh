@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
-import fsSync from 'node:fs';
 import path from 'node:path';
 import yaml from 'yaml';
+import { resolverDiretorioCatalogo } from './catalogPath.js';
 import type { AnalysisResult } from './detector.js';
 import type { ResultadoLeituraConfig } from './configReader.js';
 import type { ServicoFicha, VariavelFicha, SinalFicha, AlertaFicha } from '../../../schemas/ficha.js';
@@ -43,20 +43,7 @@ export interface ResultadoCruzamento {
   alertas: AlertaFicha[];
 }
 
-/**
- * Resolve o diretório raiz 'catalog/' subindo até 6 níveis a partir do local atual.
- */
-export function resolverDiretorioCatalogo(): string {
-  let dirAtual = path.resolve('.');
-  for (let i = 0; i < 6; i++) {
-    const candidate = path.join(dirAtual, 'catalog');
-    if (fsSync.existsSync(candidate)) {
-      return candidate;
-    }
-    dirAtual = path.dirname(dirAtual);
-  }
-  return path.resolve('catalog');
-}
+export { resolverDiretorioCatalogo };
 
 /**
  * Carrega recursivamente todos os arquivos YAML da pasta do catálogo.
