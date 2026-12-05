@@ -361,6 +361,15 @@ export const App: React.FC = () => {
                 </button>
               </div>
 
+              <div className="map-repo-badge" aria-label="Repositório em visualização">
+                <span className="map-repo-brand-pill">DYH</span>
+                <span className="map-repo-sep" aria-hidden="true">&middot;</span>
+                <span className="map-repo-name">
+                  {fichaAtiva.repo.url.replace(/https?:\/\/github\.com\//, '').replace(/\.git$/, '')}
+                </span>
+                <code className="map-repo-commit">{fichaAtiva.repo.commit.slice(0, 7)}</code>
+              </div>
+
               {modoVisualizacao === 'neural' ? (
                 <NeuralNetworkMap
                   ficha={fichaAtiva}

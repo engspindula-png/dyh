@@ -65,17 +65,22 @@ body {
 }
 
 .brand-title {
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.3px;
-  line-height: 1.1;
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.05;
+  background: linear-gradient(135deg, #e0f2fe 0%, #38bdf8 55%, #8b5cf6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 .brand-subtitle {
-  font-size: 11.5px;
-  color: var(--text-muted);
+  font-size: 11px;
+  color: #cbd5e1;
   white-space: nowrap;
   display: block;
+  margin-top: 2px;
 }
 
 .header-controls {
@@ -1088,6 +1093,64 @@ body {
   border-color: rgba(56, 189, 248, 0.65);
   color: #f0f9ff;
   box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+}
+
+/* Crachá flutuante do repositório no topo central do mapa */
+.map-repo-badge {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 24;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 10px;
+  border-radius: 9999px;
+  background-color: rgba(15, 23, 42, 0.86);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+  max-width: min(440px, calc(100% - 460px));
+}
+
+.map-repo-brand-pill {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.32), rgba(6, 182, 212, 0.32));
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  color: #e0f2fe;
+  flex-shrink: 0;
+}
+
+.map-repo-sep {
+  color: var(--text-dim);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.map-repo-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.map-repo-commit {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #7dd3fc;
+  background-color: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(71, 85, 105, 0.65);
+  padding: 1px 6px;
+  border-radius: 5px;
+  flex-shrink: 0;
 }
 
 /* Visualização Rede Neural Feedforward */

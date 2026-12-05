@@ -114,12 +114,13 @@ export const NeuralNetworkMap: React.FC<NeuralNetworkMapProps> = ({
     if (rect.width <= 0 || rect.height <= 0) return;
 
     const padX = 48;
-    const padY = 64;
+    const padTop = 72;
+    const padBottom = 68;
     const scaleX = (rect.width - padX) / layout.width;
-    const scaleY = (rect.height - padY) / layout.height;
-    const scale = Math.max(MIN_SCALE, Math.min(1.15, Math.min(scaleX, scaleY)));
+    const scaleY = (rect.height - padTop - padBottom) / layout.height;
+    const scale = Math.max(MIN_SCALE, Math.min(1.12, Math.min(scaleX, scaleY)));
     const x = (rect.width - layout.width * scale) / 2;
-    const y = (rect.height - layout.height * scale) / 2;
+    const y = padTop + (rect.height - padTop - padBottom - layout.height * scale) / 2;
     setCamera({ x, y, scale });
   }, [layout.width, layout.height]);
 

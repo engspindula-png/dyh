@@ -2,16 +2,38 @@
   <img src="assets/dyh-icon.svg" alt="DYH — Decode Your Hub" width="88" height="88" />
 </p>
 
-<h1 align="center">DYH — Decode Your Hub (Decodifique Seu Núcleo)</h1>
+<h1 align="center">DYH — Decode Your Hub</h1>
 
 <p align="center">
-  <strong>Inventário local, privacidade absoluta e mapa de arquitetura em Rede Neural para seus projetos.</strong>
+  <em>Decodifique Seu Núcleo — Mapa visual de arquitetura em Rede Neural, auditoria zero-secret e exportação de contexto <code>CLAUDE.md</code> para IAs de código.</em>
 </p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licença-MIT-blue.svg" alt="Licença MIT" /></a>
   <a href="https://nodejs.org"><img src="https://img.shields.io/badge/node-%3E%3D20.0.0-brightgreen.svg" alt="Node.js >= 20" /></a>
   <a href="https://www.typescriptlang.org"><img src="https://img.shields.io/badge/typescript-5.4+-blue.svg" alt="TypeScript" /></a>
+</p>
+
+---
+
+## Preview
+
+<p align="center">
+  <img src="assets/preview-neural-alerta.png" alt="Rede Neural destacando trilha de dependência obsoleta e prompt de correção assistida por IA" width="100%" />
+  <br />
+  <em>Rede Neural destacando trilha de dependência obsoleta e prompt de correção assistida por IA</em>
+</p>
+
+<p align="center">
+  <img src="assets/preview-neural.png" alt="Topologia completa de um monorepo real — n8n-io/n8n" width="100%" />
+  <br />
+  <em>Topologia completa de um monorepo real — <code>n8n-io/n8n</code></em>
+</p>
+
+<p align="center">
+  <img src="assets/preview-radial.png" alt="Modo Radial Clássico com módulos internos expandidos" width="100%" />
+  <br />
+  <em>Modo Radial Clássico com módulos internos expandidos</em>
 </p>
 
 ---
