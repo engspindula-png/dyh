@@ -1,9 +1,9 @@
 {
-  "name": "@stackatlas/core",
+  "name": "@dyh/core",
   "version": "0.1.0",
   "type": "module",
   "bin": {
-    "stackatlas": "./bin/stackatlas.js"
+    "dyh": "./bin/dyh.js"
   },
   "main": "./dist/packages/core/src/index.js",
   "types": "./dist/packages/core/src/index.d.ts",

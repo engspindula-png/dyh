@@ -471,7 +471,7 @@ export const MapLayer1: React.FC<MapLayer1Props> = ({
             fontSize="10"
             fontWeight="500"
           >
-            StackAtlas
+            DYH
           </text>
           <text
             x="0"

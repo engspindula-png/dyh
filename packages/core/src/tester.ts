@@ -243,7 +243,7 @@ export async function executarTesteNivel2(
         response = await fetch(urlAtual, {
           method: 'GET',
           headers: {
-            'User-Agent': 'StackAtlas/0.1.0 (Architecture Mapping)',
+            'User-Agent': 'DYH/0.1.0 (Decode Your Hub)',
           },
           signal: controller.signal,
           redirect: 'manual',
@@ -424,7 +424,7 @@ export async function executarTesteNivel3(
         headers: {
           'x-api-key': solicitacao.valorChave.trim(),
           'anthropic-version': '2023-06-01',
-          'User-Agent': 'StackAtlas/0.1.0',
+          'User-Agent': 'DYH/0.1.0',
         },
         signal: controller.signal,
         redirect: 'manual',
@@ -538,7 +538,7 @@ export async function executarTesteNivel3(
 
 /**
  * Estrutura do arquivo de Estado Local (SPEC.md Seção 5.2):
- * ~/.stackatlas/estado/<mesma chave da ficha>.json
+ * ~/.dyh/estado/<mesma chave da ficha>.json
  */
 export interface EstadoLocalArquivo {
   schemaVersion: number;
@@ -556,7 +556,7 @@ export interface EstadoLocalArquivo {
 }
 
 export function obterDiretorioEstadoPadrao(): string {
-  return path.join(os.homedir(), '.stackatlas', 'estado');
+  return path.join(os.homedir(), '.dyh', 'estado');
 }
 
 /**

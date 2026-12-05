@@ -27,7 +27,7 @@ const IGNORED_DIRS = new Set([
   'build',
   'out',
   'coverage',
-  '.stackatlas',
+  '.dyh',
 ]);
 
 /**

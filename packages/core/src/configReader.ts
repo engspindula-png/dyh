@@ -26,7 +26,7 @@ const IGNORED_DIRS = new Set([
   'build',
   'out',
   'coverage',
-  '.stackatlas',
+  '.dyh',
 ]);
 
 const ENV_FILE_PATTERNS = [

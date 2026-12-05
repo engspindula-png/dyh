@@ -21,7 +21,7 @@ yarn-error.log*
 pnpm-debug.log*
 
 # Dados locais e temporários
-.stackatlas/
+.dyh/
 tmp/
 temp/
 coverage/

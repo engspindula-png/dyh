@@ -118,7 +118,7 @@ export async function cloneShallowRepo(
 
   const tempDir = path.join(
     os.tmpdir(),
-    `stackatlas-${crypto.randomUUID()}`
+    `dyh-${crypto.randomUUID()}`
   );
 
   const tokenEfetivo = (options.token || process.env.GITHUB_TOKEN || '').trim();

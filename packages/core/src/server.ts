@@ -162,7 +162,7 @@ export async function iniciarServidor(options: ServidorOptions = {}): Promise<Se
     if (origin) {
       if (!ORIGEM_LOCAL_REGEX.test(origin)) {
         res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
-        res.end(JSON.stringify({ erro: 'Origem não permitida pelo servidor local do StackAtlas.' }));
+        res.end(JSON.stringify({ erro: 'Origem não permitida pelo servidor local do DYH.' }));
         return;
       }
       res.setHeader('Access-Control-Allow-Origin', origin);
@@ -311,7 +311,7 @@ export async function iniciarServidor(options: ServidorOptions = {}): Promise<Se
           JSON.stringify(
             {
               status: 'ok',
-              servico: 'StackAtlas Local Server',
+              servico: 'DYH Local Server (Decode Your Hub)',
               versao: '0.1.0',
               host,
               porta,
@@ -389,7 +389,7 @@ export async function iniciarServidor(options: ServidorOptions = {}): Promise<Se
           await fs.unlink(caminhoArquivo);
           console.log(`[DELETE /api/fichas] Ficha excluída: ${caminhoArquivo}`);
 
-          // Se houver arquivo de estado correspondente em ~/.stackatlas/estado/, remove também
+          // Se houver arquivo de estado correspondente em ~/.dyh/estado/, remove também
           const dirEstado = path.join(path.dirname(dirFichas), 'estado');
           const { caminhoCompleto: caminhoEstado } = resolverArquivoSeguro(
             dirEstado,
@@ -459,7 +459,7 @@ export async function iniciarServidor(options: ServidorOptions = {}): Promise<Se
         res.end(JSON.stringify({ erro: err.message }));
         return;
       }
-      console.error('[Servidor StackAtlas] Erro interno na requisição:', err);
+      console.error('[Servidor DYH] Erro interno na requisição:', err);
       res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(JSON.stringify({ erro: 'Erro interno ao processar a requisição.' }));
     }

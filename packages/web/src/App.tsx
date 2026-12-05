@@ -10,10 +10,11 @@ import {
 import { Sidebar } from './components/Sidebar.js';
 import { MapLayer1 } from './components/MapLayer1.js';
 import { NeuralNetworkMap } from './components/NeuralNetworkMap.js';
+import { DyhLogo } from './components/DyhLogo.js';
 import type { ItemFichaSalva, Ficha, ItemTesteResultado, ServicoFicha, EntradaCatalogoInfo } from './types.js';
 
 type ModoVisualizacao = 'neural' | 'radial';
-const STORAGE_MODO_KEY = 'stackatlas:modo-visualizacao';
+const STORAGE_MODO_KEY = 'dyh:modo-visualizacao';
 
 function lerModoVisualizacaoInicial(): ModoVisualizacao {
   try {
@@ -253,10 +254,10 @@ export const App: React.FC = () => {
     <>
       <header className="app-header">
         <div className="brand">
-          <div className="brand-logo">SA</div>
+          <DyhLogo size={34} className="brand-logo-svg" />
           <div>
-            <h1 className="brand-title">StackAtlas</h1>
-            <span className="brand-subtitle">Inventário de Arquitetura Local</span>
+            <h1 className="brand-title">DYH</h1>
+            <span className="brand-subtitle">Decode Your Hub &middot; Decodifique Seu Núcleo</span>
           </div>
         </div>
 
@@ -436,7 +437,7 @@ export const App: React.FC = () => {
             <form onSubmit={aoIniciarNovaAnalise}>
               <div className="modal-body" style={{ gap: '18px' }}>
                 <p style={{ fontSize: '13px', color: 'var(--text-muted)', lineHeight: '1.5' }}>
-                  Informe o repositório que deseja mapear. O StackAtlas clonará rasamente o projeto, detectará serviços e variáveis, e gerará a ficha sem expor segredos.
+                  Informe o repositório que deseja mapear. O DYH clonará rasamente o projeto, detectará serviços e variáveis, e gerará a ficha sem expor segredos.
                 </p>
 
                 <div className="form-group">

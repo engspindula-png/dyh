@@ -17,14 +17,14 @@ export interface MeuStackData {
 }
 
 /**
- * Retorna o caminho absoluto do arquivo ~/.stackatlas/meu-stack.json
+ * Retorna o caminho absoluto do arquivo ~/.dyh/meu-stack.json
  */
 export function obterCaminhoMeuStack(): string {
-  return path.join(os.homedir(), '.stackatlas', 'meu-stack.json');
+  return path.join(os.homedir(), '.dyh', 'meu-stack.json');
 }
 
 /**
- * Lê o arquivo ~/.stackatlas/meu-stack.json.
+ * Lê o arquivo ~/.dyh/meu-stack.json.
  * Se o arquivo não existir, retorna a estrutura inicial vazia.
  */
 export function lerMeuStack(): MeuStackData {
@@ -56,7 +56,7 @@ export function lerMeuStack(): MeuStackData {
 }
 
 /**
- * Salva os dados no arquivo ~/.stackatlas/meu-stack.json com formatação JSON.
+ * Salva os dados no arquivo ~/.dyh/meu-stack.json com formatação JSON.
  */
 export function salvarMeuStack(dados: MeuStackData): void {
   const caminho = obterCaminhoMeuStack();

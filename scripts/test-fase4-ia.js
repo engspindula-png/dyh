@@ -30,7 +30,7 @@ function assert(cond, msg) {
 // -----------------------------------------------------------------
 // 1. TESTE DA GESTÃO DO MEU-STACK.JSON
 // -----------------------------------------------------------------
-console.log('\n--- 1. Teste de Gestão do ~/.stackatlas/meu-stack.json ---');
+console.log('\n--- 1. Teste de Gestão do ~/.dyh/meu-stack.json ---');
 const caminhoMeuStack = obterCaminhoMeuStack();
 assert(caminhoMeuStack.endsWith('meu-stack.json'), `Caminho resolvido corretamente: ${caminhoMeuStack}`);
 
@@ -41,7 +41,7 @@ const resStack = sincronizarServicosComMeuStack([
   { id: 'anthropic', nome: 'Anthropic', categoria: 'ia' },
 ]);
 
-assert(fs.existsSync(caminhoMeuStack), 'Arquivo ~/.stackatlas/meu-stack.json criado no disco');
+assert(fs.existsSync(caminhoMeuStack), 'Arquivo ~/.dyh/meu-stack.json criado no disco');
 const lido = lerMeuStack();
 assert(lido.versao === 1, 'Versão do meu-stack.json é 1');
 assert(lido.servicos.length >= 3, `Total de serviços em meu-stack.json >= 3 (atual: ${lido.servicos.length})`);
@@ -62,7 +62,7 @@ assert(fs.existsSync(resultadoExport.caminhoArquivo), `Arquivo gerado no disco: 
 const conteudo = resultadoExport.conteudo;
 
 // Validações do Conteúdo Ultracompacto
-assert(conteudo.includes('# StackAtlas — Contexto de Arquitetura'), 'Cabeçalho principal do StackAtlas presente');
+assert(conteudo.includes('# DYH (Decode Your Hub) — Contexto de Arquitetura'), 'Cabeçalho principal do DYH presente');
 assert(conteudo.includes('## 1. Índice da Stack Atual'), 'Seção 1: Índice da stack atual presente');
 assert(conteudo.includes('Supabase'), 'Serviço Supabase listado no índice');
 assert(conteudo.includes('catalog/backend/supabase.yaml'), 'Ponteiro para catalog/backend/supabase.yaml presente');

@@ -127,7 +127,7 @@ export async function analyzeRepository(repoPath: string): Promise<AnalysisResul
     analisadoEm: new Date().toISOString(),
     repoPath: absolutePath,
     detector: {
-      nome: '@specfy/stack-analyser + leitor-proprio-stackatlas',
+      nome: '@specfy/stack-analyser + leitor-proprio-dyh',
       versao: '1.27.6',
       versaoRegrasProprias: '0.1.0',
     },

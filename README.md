@@ -1,14 +1,24 @@
-# StackAtlas
+<p align="center">
+  <img src="assets/dyh-icon.svg" alt="DYH — Decode Your Hub" width="88" height="88" />
+</p>
 
-> **Inventário local, privacidade absoluta e mapa de arquitetura interativo para seus projetos.**
+<h1 align="center">DYH — Decode Your Hub (Decodifique Seu Núcleo)</h1>
 
-[![Licença MIT](https://img.shields.io/badge/licença-MIT-blue.svg)](LICENSE)
-[![Node.js](https://img.shields.io/badge/node-%3E%3D20.0.0-brightgreen.svg)](https://nodejs.org)
-[![TypeScript](https://img.shields.io/badge/typescript-5.8-blue.svg)](https://www.typescriptlang.org)
+<p align="center">
+  <strong>Inventário local, privacidade absoluta e mapa de arquitetura em Rede Neural para seus projetos.</strong>
+</p>
 
-O **StackAtlas** é uma ferramenta de código aberto executada 100% no seu computador (sem nuvem, sem login, sem telemetria). Ele analisa repositórios públicos ou privados, identifica os serviços externos e provedores em nuvem utilizados (bancos, autenticação, pagamentos, e-mails, IA, etc.), gera uma ficha estruturada e projeta um **mapa interativo em 4 camadas**.
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licença-MIT-blue.svg" alt="Licença MIT" /></a>
+  <a href="https://nodejs.org"><img src="https://img.shields.io/badge/node-%3E%3D20.0.0-brightgreen.svg" alt="Node.js >= 20" /></a>
+  <a href="https://www.typescriptlang.org"><img src="https://img.shields.io/badge/typescript-5.4+-blue.svg" alt="TypeScript" /></a>
+</p>
 
-Além da visualização humana, o StackAtlas atua como uma **camada de contexto e proteção para IAs de programação** (Claude Code, Cursor, Copilot, etc.), gerando regras estritas (`CLAUDE.md` / `AGENTS.md`) para reaproveitamento de stack homologada e blindagem contra pacotes obsoletos.
+---
+
+O **DYH (Decode Your Hub — Decodifique Seu Núcleo)** é uma ferramenta de código aberto executada 100% no seu computador (sem nuvem, sem login, sem telemetria). Ele analisa repositórios públicos ou privados, identifica os serviços externos e provedores em nuvem utilizados (bancos, autenticação, pagamentos, e-mails, IA, etc.), gera uma ficha estruturada e projeta um **mapa interativo em Rede Neural Artificial** e **Radial Clássico**.
+
+Além da visualização humana, o DYH atua como uma **camada de contexto e proteção para IAs de programação** (Claude Code, Cursor, Copilot, etc.), gerando regras estritas (`CLAUDE.md` / `AGENTS.md`) para reaproveitamento de stack homologada e blindagem contra pacotes obsoletos.
 
 ---
 
@@ -23,15 +33,15 @@ Além da visualização humana, o StackAtlas atua como uma **camada de contexto 
 
 ### 2. Camada para IA de Programação (`CLAUDE.md`)
 - Gera arquivos ultracompactos de contexto para agentes de IA sem sobrecarregar a janela de tokens.
-- **Consulta Sob Demanda:** Instrução rígida para a IA ler apenas o YAML individual de cada serviço (`catalog/<categoria>/<servico>.yaml`) conforme a necessidade de implementação.
-- **Stack Homologada (`meu-stack.json`):** Garante que a IA priorize ferramentas já validadas pelo usuário antes de propor novas bibliotecas.
-- **Proteção Contra Obsolescência:** Proibição estrita de sugerir dependências presentes na lista `dependenciasObsoletas` do catálogo.
-- **Padronização de `.env.example`:** Exige que a IA utilize a nomenclatura exata de variáveis definida no catálogo.
+- **Consulta Sob Demanda:** instrução rígida para a IA ler apenas o YAML individual de cada serviço (`catalog/<categoria>/<servico>.yaml`) conforme a necessidade de implementação.
+- **Stack Homologada (`meu-stack.json`):** garante que a IA priorize ferramentas já validadas pelo usuário antes de propor novas bibliotecas.
+- **Proteção Contra Obsolescência:** proibição estrita de sugerir dependências presentes na lista `dependenciasObsoletas` do catálogo.
+- **Padronização de `.env.example`:** exige que a IA utilize a nomenclatura exata de variáveis definida no catálogo.
 
-### 3. Privacidade e Zero-Secret Scanning
-- **Nenhum valor de variável é salvo:** O detector lê apenas os nomes das chaves em `.env.example`, `.env.sample` e `.env.template`.
-- Servidor HTTP local estritamente vinculado a `127.0.0.1`.
-- Mascaramento rigoroso de tokens em caso de falha de clone de repositórios privados.
+### 3. Privacidade, Hardening e Zero-Secret Scanning
+- **Nenhum valor de variável é salvo:** o detector lê apenas os nomes das chaves em `.env.example`, `.env.sample` e `.env.template`.
+- Servidor HTTP local estritamente vinculado a `127.0.0.1`, com CORS restrito apenas a origens locais e proteção contra Path Traversal, Argument Injection e SSRF.
+- Credenciais (`GITHUB_TOKEN`) passadas exclusivamente via variáveis de ambiente do processo Git (nunca na linha de comando) e mascaradas em caso de erro.
 - O código-fonte dos repositórios analisados nunca é instalado ou executado e é apagado imediatamente após a análise.
 
 ---
@@ -48,10 +58,10 @@ Além da visualização humana, o StackAtlas atua como uma **camada de contexto 
 Clone o repositório e instale as dependências usando os workspaces do npm:
 
 ```bash
-git clone https://github.com/engspindula-png/stackatlas.git
-cd stackatlas
+git clone https://github.com/engspindula-png/dyh.git
+cd dyh
 
-# Instala dependências de todos os pacotes (packages/core e packages/web)
+# Instala dependências de todos os pacotes (@dyh/core e @dyh/web)
 npm install
 
 # Compila o projeto TypeScript
@@ -62,7 +72,7 @@ npm run build
 
 ## 💻 Uso da Linha de Comando (CLI)
 
-O executável da CLI pode ser utilizado diretamente através do pacote `@stackatlas/core`:
+O executável da CLI pode ser utilizado diretamente através do pacote `@dyh/core`:
 
 ### 1. Analisar Repositório Público
 
@@ -70,13 +80,13 @@ Você pode analisar pastas locais ou repositórios remotos do GitHub:
 
 ```bash
 # Analisando uma pasta local
-node packages/core/dist/packages/core/src/cli.js analisar fixtures/nextjs-subscription-payments
+node packages/core/bin/dyh.js analisar fixtures/nextjs-subscription-payments
 
 # Analisando um repositório público remoto
-node packages/core/dist/packages/core/src/cli.js analisar https://github.com/vercel/nextjs-subscription-payments
+node packages/core/bin/dyh.js analisar https://github.com/vercel/nextjs-subscription-payments
 ```
 
-A análise gera uma ficha JSON versionada e validada por schema em `~/.stackatlas/fichas/<dono>__<repo>__<commit>.json`.
+A análise gera uma ficha JSON versionada e validada por schema em `~/.dyh/fichas/<dono>__<repo>__<commit>.json`.
 
 ### 2. Analisar Repositório Privado (com `GITHUB_TOKEN`)
 
@@ -85,32 +95,32 @@ Para analisar repositórios privados dos quais você possui acesso, defina a var
 ```bash
 # Linux / macOS
 export GITHUB_TOKEN="ghp_seu_token_aqui"
-node packages/core/dist/packages/core/src/cli.js analisar https://github.com/seu-usuario/seu-repo-privado
+node packages/core/bin/dyh.js analisar https://github.com/seu-usuario/seu-repo-privado
 
 # Windows (PowerShell)
 $env:GITHUB_TOKEN="ghp_seu_token_aqui"
-node packages/core/dist/packages/core/src/cli.js analisar https://github.com/seu-usuario/seu-repo-privado
+node packages/core/bin/dyh.js analisar https://github.com/seu-usuario/seu-repo-privado
 ```
 
-> **Garantia de Segurança:** Caso o clone falhe ou o repositório não exista, o token é automaticamente substituído por `***` antes de qualquer saída de erro no terminal. O token nunca é salvo na ficha.
+> **Garantia de Segurança:** o token é enviado via ambiente interno do Git (nunca na linha de comando), mascarado em qualquer mensagem de erro e nunca gravado na ficha.
 
 ### 3. Exportar Contexto e Regras de Sistema para IA (`CLAUDE.md`)
 
-Gera o arquivo de contexto ultracompacto para agentes de IA na raiz do repositório analisado:
+Gera o arquivo de contexto ultracompacto para agentes de IA na raiz do repositório analisado (ou copie/baixe direto pela interface web):
 
 ```bash
-node packages/core/dist/packages/core/src/cli.js exportar-ia fixtures/nextjs-subscription-payments
+node packages/core/bin/dyh.js exportar-ia fixtures/nextjs-subscription-payments
 ```
 
 Você também pode especificar um caminho de saída personalizado com `--saida`:
 
 ```bash
-node packages/core/dist/packages/core/src/cli.js exportar-ia fixtures/nextjs-subscription-payments --saida ./meu-projeto/CLAUDE.md
+node packages/core/bin/dyh.js exportar-ia fixtures/nextjs-subscription-payments --saida ./meu-projeto/CLAUDE.md
 ```
 
 ### 4. Iniciar a Interface Web Completa
 
-Para abrir o mapa visual interativo e executar os testes de conexão:
+Para abrir o mapa visual interativo (Rede Neural & Radial Clássico) e verificar conexões:
 
 ```bash
 # Inicia o backend (127.0.0.1:4173) e o frontend Vite (127.0.0.1:5173) em paralelo
@@ -147,12 +157,13 @@ npm run test:catalogo
 ## 🧪 Estrutura do Monorepo
 
 ```text
-stackatlas/
-├── catalog/                # Catálogo oficial em YAML (33 serviços em 7 categorias)
+dyh/
+├── assets/                 # Ícone oficial SVG (dyh-icon.svg)
+├── catalog/                # Catálogo oficial em YAML (33 serviços em 8 categorias)
 ├── schemas/                # Schemas de validação Zod (ficha, catálogo, estado)
 ├── packages/
-│   ├── core/               # Motor de análise, download, matcher, CLI e API local
-│   └── web/                # Interface SPA em React + Vite com renderização SVG
+│   ├── core/               # @dyh/core — análise, catálogo, hardening, CLI e API local
+│   └── web/                # @dyh/web — interface SPA React + Vite (Rede Neural & Radial)
 ├── fixtures/               # Gabaritos e repositórios de teste
 ├── scripts/                # Scripts de teste automatizado e pipeline de validação
 ├── LICENSE                 # Licença MIT

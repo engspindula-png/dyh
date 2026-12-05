@@ -10,7 +10,7 @@ const catalogDir = path.join(rootDir, 'catalog');
 const targetRepo = process.argv[2] || path.join(rootDir, 'fixtures', 'nextjs-subscription-payments');
 
 console.log('='.repeat(75));
-console.log('FLUXO COMPLETO DO STACKATLAS (Fase 1 - Tarefas 4 a 6)');
+console.log('FLUXO COMPLETO DO DYH (Fase 1 - Tarefas 4 a 6)');
 console.log('Alvo:', targetRepo);
 console.log('Catálogo:', catalogDir);
 console.log('='.repeat(75));

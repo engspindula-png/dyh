@@ -175,10 +175,10 @@ export function montarFicha(input: MontarFichaInput): Ficha {
 }
 
 /**
- * Obtém o diretório padrão ~/.stackatlas/fichas/ resolvendo o 'home' no Windows/POSIX.
+ * Obtém o diretório padrão ~/.dyh/fichas/ resolvendo o 'home' no Windows/POSIX.
  */
 export function obterDiretorioFichasPadrao(): string {
-  return path.join(os.homedir(), '.stackatlas', 'fichas');
+  return path.join(os.homedir(), '.dyh', 'fichas');
 }
 
 /**
@@ -212,7 +212,7 @@ export async function gravarFicha(
   // 4. Teste de segurança rigoroso (Seção 8.5)
   verificarSegurancaFicha(conteudoJson, options.valoresProibidos);
 
-  // 5. Garante a existência da pasta ~/.stackatlas/fichas/
+  // 5. Garante a existência da pasta ~/.dyh/fichas/
   const dirFichas = options.diretorioFichas || obterDiretorioFichasPadrao();
   await fs.mkdir(dirFichas, { recursive: true });
 

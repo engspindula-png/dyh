@@ -6,7 +6,7 @@ import { FichaSchema } from '../packages/core/dist/schemas/ficha.js';
 const fichaDemonstracao = {
   schemaVersion: 1,
   repo: {
-    url: 'https://github.com/stackatlas/stackatlas-platform',
+    url: 'https://github.com/engspindula-png/dyh-platform-demo',
     commit: 'c9f8e7d6a5b4c3d2e1f0123456789abcdef01234',
     branch: 'main',
     visibilidade: 'publico',
@@ -207,12 +207,12 @@ const fichaDemonstracao = {
 // Validação com Zod Schema
 const validado = FichaSchema.parse(fichaDemonstracao);
 
-const fichasDir = path.join(os.homedir(), '.stackatlas', 'fichas');
+const fichasDir = path.join(os.homedir(), '.dyh', 'fichas');
 if (!fs.existsSync(fichasDir)) {
   fs.mkdirSync(fichasDir, { recursive: true });
 }
 
-const arquivoAlvo = path.join(fichasDir, 'stackatlas__stackatlas-platform__c9f8e7d.json');
+const arquivoAlvo = path.join(fichasDir, 'dyh__dyh-platform-demo__c9f8e7d.json');
 fs.writeFileSync(arquivoAlvo, JSON.stringify(validado, null, 2), 'utf8');
 
 console.log('✓ Ficha rica de demonstração gravada com sucesso em:');

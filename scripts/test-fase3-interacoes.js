@@ -7,8 +7,8 @@ import { carregarCatalogo } from '../packages/core/dist/packages/core/src/matche
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Carrega a ficha gravada no diretório do usuário
-const fichasDir = path.join(os.homedir(), '.stackatlas', 'fichas');
-const fichaArquivo = path.join(fichasDir, 'stackatlas__stackatlas-platform__c9f8e7d.json');
+const fichasDir = path.join(os.homedir(), '.dyh', 'fichas');
+const fichaArquivo = path.join(fichasDir, 'dyh__dyh-platform-demo__c9f8e7d.json');
 const ficha = JSON.parse(fs.readFileSync(fichaArquivo, 'utf8'));
 
 // Carrega catálogo real do sistema (23 serviços)

@@ -14,7 +14,7 @@ export interface OpcoesExportacaoIa {
 }
 
 /**
- * Localiza a ficha correspondente a um projeto a partir do caminho informado ou de ~/.stackatlas/fichas/
+ * Localiza a ficha correspondente a um projeto a partir do caminho informado ou de ~/.dyh/fichas/
  */
 export function resolverFichaParaAlvo(alvo: string): { caminhoFicha: string; ficha: Ficha } {
   // 1. Se o alvo for diretamente um arquivo .json existente
@@ -23,7 +23,7 @@ export function resolverFichaParaAlvo(alvo: string): { caminhoFicha: string; fic
     return { caminhoFicha: path.resolve(alvo), ficha: JSON.parse(raw) as Ficha };
   }
 
-  const fichasDir = path.join(os.homedir(), '.stackatlas', 'fichas');
+  const fichasDir = path.join(os.homedir(), '.dyh', 'fichas');
   if (!fs.existsSync(fichasDir)) {
     throw new Error(`Diretório de fichas não encontrado em: ${fichasDir}`);
   }
@@ -57,7 +57,7 @@ export function resolverFichaParaAlvo(alvo: string): { caminhoFicha: string; fic
     }
   }
 
-  throw new Error(`Nenhuma ficha encontrada para o alvo '${alvo}' em ~/.stackatlas/fichas/`);
+  throw new Error(`Nenhuma ficha encontrada para o alvo '${alvo}' em ~/.dyh/fichas/`);
 }
 
 /**
@@ -74,7 +74,7 @@ export function gerarContextoIa(ficha: Ficha, opcoes: OpcoesExportacaoIa = {}): 
     ? opcoes.meuStack
     : lerMeuStack().servicos.map((s) => s.id);
 
-  linhas.push(`# StackAtlas — Contexto de Arquitetura e Regras de Sistema`);
+  linhas.push(`# DYH (Decode Your Hub) — Contexto de Arquitetura e Regras de Sistema`);
   linhas.push(``);
   linhas.push(`> Repositório: \`${ficha.repo.url}\` | Commit: \`${ficha.repo.commit.slice(0, 7)}\``);
   linhas.push(``);
@@ -126,7 +126,7 @@ export function gerarContextoIa(ficha: Ficha, opcoes: OpcoesExportacaoIa = {}): 
     : '`supabase`';
 
   linhas.push(`1. **Reaproveitamento de Serviços Homologados (\`meu-stack.json\`):**`);
-  linhas.push(`   - Antes de sugerir a adoção de novas ferramentas para novas funcionalidades (como bancos de dados, autenticação, modelos de IA ou e-mails), consulte os serviços já homologados pelo usuário em \`~/.stackatlas/meu-stack.json\`.`);
+  linhas.push(`   - Antes de sugerir a adoção de novas ferramentas para novas funcionalidades (como bancos de dados, autenticação, modelos de IA ou e-mails), consulte os serviços já homologados pelo usuário em \`~/.dyh/meu-stack.json\`.`);
   linhas.push(`   - Priorize SEMPRE os serviços já homologados e familiares ao desenvolvedor (${listaStackStr}).`);
   linhas.push(`   - NUNCA introduza ferramentas redundantes ou novos fornecedores externos para categorias já atendidas pela stack homologada sem requisição explícita.`);
   linhas.push(``);
@@ -140,7 +140,7 @@ export function gerarContextoIa(ficha: Ficha, opcoes: OpcoesExportacaoIa = {}): 
 
   // Regra 3: Proteção contra dependências obsoletas
   linhas.push(`3. **Proteção Rigorosa Contra Dependências Obsoletas:**`);
-  linhas.push(`   - NUNCA sugira a instalação ou o uso de pacotes listados em \`dependenciasObsoletas\` no catálogo do StackAtlas.`);
+  linhas.push(`   - NUNCA sugira a instalação ou o uso de pacotes listados em \`dependenciasObsoletas\` no catálogo do DYH.`);
   linhas.push(`   - Pacotes descontinuados conhecidos e suas alternativas oficiais obrigatórias:`);
   linhas.push(`     - ❌ \`aws-sdk\` (v2 descontinuado) ➔ Utilize SDK v3 modular (ex: \`@aws-sdk/client-ses\`).`);
   linhas.push(`     - ❌ \`@google/generative-ai\` (obsoleto) ➔ Utilize \`@google/genai\`.`);

@@ -1,4 +1,4 @@
-# SPEC: StackAtlas (nome provisório)
+# SPEC: DYH — Decode Your Hub (Decodifique Seu Núcleo)
 
 Especificação para construir a v1. Escrita para ser lida pelo Claude Code, sem depender de outros documentos. Atualizada em 05/11/2026.
 
@@ -10,14 +10,14 @@ Ferramenta local e de código aberto que lê um repositório do GitHub, identifi
 
 - **Linguagem:** TypeScript sobre Node.js 20 ou superior.
 - **Licença:** MIT, a mesma do detector que será reaproveitado.
-- **Execução:** comando de terminal (`npx stackatlas`) que sobe um servidor apenas em `127.0.0.1` e abre a interface no navegador. Nada fica hospedado.
+- **Execução:** comando de terminal (`npx dyh`) que sobe um servidor apenas em `127.0.0.1` e abre a interface no navegador. Nada fica hospedado.
 - **Detecção:** reaproveitar o `@specfy/stack-analyser` (MIT, mais de 700 tecnologias) e acrescentar uma camada própria. Confirmado no README dele: a saída traz tecnologias, dependências com versão, ligações e linguagens, mas **não traz variáveis de ambiente**. Essa parte é nossa.
 - **Entrada:** URL de repositório público do GitHub ou pasta local.
 - **Repositórios privados:** só do dono, com token do próprio usuário. A ficha é marcada como privada e nunca é exportada por padrão.
-- **Dados:** tudo numa pasta local (`~/.stackatlas`). Sem servidor, sem conta, sem telemetria. Fichas de terceiros ficam só no computador de cada pessoa.
+- **Dados:** tudo numa pasta local (`~/.dyh`). Sem servidor, sem conta, sem telemetria. Fichas de terceiros ficam só no computador de cada pessoa.
 - **Arquitetura:** núcleo e interface separados. O núcleo gera JSON versionado, que é o contrato público. Um cliente Android futuro consome o mesmo JSON.
 - **Ícones:** pacote `simple-icons` embutido localmente, sem CDN. A coletânea é CC0, mas cada ícone tem licença e diretrizes de marca próprias, que o pacote informa.
-- **Nome:** provisório. Conferir disponibilidade no GitHub e no npm antes de publicar.
+- **Nome:** DYH — Decode Your Hub (`dyh`).
 
 ## 3. Estrutura do repositório
 
@@ -46,7 +46,7 @@ Em pasta local do próprio usuário, o `.env` real só é lido em memória, para
 
 ### 5.1 Ficha (um arquivo por repositório e commit)
 
-Caminho: `~/.stackatlas/fichas/<dono>__<repo>__<commit curto>.json`. Campos:
+Caminho: `~/.dyh/fichas/<dono>__<repo>__<commit curto>.json`. Campos:
 
 - `schemaVersion`: número, começa em 1.
 - `repo`: url, commit, branch, visibilidade (`publico` ou `privado`).
@@ -61,7 +61,7 @@ Caminho: `~/.stackatlas/fichas/<dono>__<repo>__<commit curto>.json`. Campos:
 
 ### 5.2 Estado local
 
-Caminho: `~/.stackatlas/estado/<mesma chave da ficha>.json`. Guarda, por serviço: nível do teste (1 a 3), resultado (`ok`, `chave_invalida`, `sem_permissao`, `limite`, `sem_alcance`, `nao_testado` ou `erro`), data do teste e um detalhe curto sem segredos. Nunca copia chaves. Fica separado da ficha porque depende do ambiente de cada pessoa.
+Caminho: `~/.dyh/estado/<mesma chave da ficha>.json`. Guarda, por serviço: nível do teste (1 a 3), resultado (`ok`, `chave_invalida`, `sem_permissao`, `limite`, `sem_alcance`, `nao_testado` ou `erro`), data do teste e um detalhe curto sem segredos. Nunca copia chaves. Fica separado da ficha porque depende do ambiente de cada pessoa.
 
 ### 5.3 Entrada do catálogo
 
@@ -75,7 +75,7 @@ Caminho: `catalog/<categoria>/<servico>.yaml`. Campos:
 
 ### 5.4 Meu stack
 
-Caminho: `~/.stackatlas/meu-stack.json`. Contas e preferências da pessoa. Privado, nunca exportado, nunca no catálogo público.
+Caminho: `~/.dyh/meu-stack.json`. Contas e preferências da pessoa. Privado, nunca exportado, nunca no catálogo público.
 
 ## 6. Detecção e confiança
 
@@ -210,7 +210,7 @@ Regra: cada teste é um dado do catálogo, com teste automatizado que valida o f
 
 ## 15. Pendências do usuário
 
-1. Nome definitivo do projeto (provisório: StackAtlas).
+1. Nome definitivo do projeto: DYH — Decode Your Hub (`dyh`).
 2. URLs dos seus repositórios para o gabarito.
 3. Token de leitura do GitHub, opcional, criado por você e nunca colado em conversa.
 

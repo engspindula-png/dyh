@@ -1,8 +1,8 @@
 {
-  "name": "stackatlas",
+  "name": "dyh",
   "version": "0.1.0",
   "private": true,
-  "description": "Ferramenta local e open-source para mapeamento e inventário de stacks",
+  "description": "DYH — Decode Your Hub (Decodifique Seu Núcleo): ferramenta local e open-source para mapeamento e inventário de arquitetura",
   "type": "module",
   "workspaces": [
     "packages/*"
@@ -13,7 +13,7 @@
     "test": "npm run --workspaces --if-present test",
     "test:catalogo": "node scripts/validar-catalogo.js",
     "typecheck": "tsc -p packages/core/tsconfig.json --noEmit && tsc -p packages/web/tsconfig.json --noEmit",
-    "stackatlas": "node ./packages/core/bin/stackatlas.js"
+    "dyh": "node ./packages/core/bin/dyh.js"
   },
   "devDependencies": {
     "@types/node": "^20.19.2",

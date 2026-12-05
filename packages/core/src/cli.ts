@@ -153,11 +153,11 @@ export async function main(args: string[] = process.argv.slice(2)): Promise<void
 
   if (!comando || comando === '--help' || comando === '-h') {
     console.log(`
-Uso do StackAtlas CLI:
-  stackatlas analisar <caminho-ou-url>    Analisa um repositório local ou remoto e grava a ficha
-  stackatlas exportar-ia <caminho-ou-alvo> Gera o arquivo CLAUDE.md compacto de contexto para IA
-  stackatlas server [--porta <porta>]     Inicia o servidor HTTP local (127.0.0.1)
-  stackatlas --help                       Exibe esta mensagem de ajuda
+Uso do DYH CLI (Decode Your Hub):
+  dyh analisar <caminho-ou-url>    Analisa um repositório local ou remoto e grava a ficha
+  dyh exportar-ia <caminho-ou-alvo> Gera o arquivo CLAUDE.md compacto de contexto para IA
+  dyh server [--porta <porta>]     Inicia o servidor HTTP local (127.0.0.1)
+  dyh --help                       Exibe esta mensagem de ajuda
 `);
     return;
   }
@@ -166,7 +166,7 @@ Uso do StackAtlas CLI:
     const alvo = args[1];
     if (!alvo) {
       console.error('Erro: informe o caminho do projeto ou a URL do GitHub para análise.');
-      console.error('Exemplo: stackatlas analisar fixtures/nextjs-subscription-payments');
+      console.error('Exemplo: dyh analisar fixtures/nextjs-subscription-payments');
       process.exit(1);
     }
 
@@ -188,7 +188,7 @@ Uso do StackAtlas CLI:
     const alvo = args[1];
     if (!alvo) {
       console.error('Erro: informe o caminho do projeto ou a ficha para exportar o contexto de IA.');
-      console.error('Exemplo: stackatlas exportar-ia fixtures/nextjs-subscription-payments');
+      console.error('Exemplo: dyh exportar-ia fixtures/nextjs-subscription-payments');
       process.exit(1);
     }
 
@@ -215,7 +215,7 @@ Uso do StackAtlas CLI:
     try {
       const servidor = await iniciarServidor({ porta });
       console.log('='.repeat(70));
-      console.log(`Servidor local do StackAtlas iniciado com sucesso!`);
+      console.log(`Servidor local do DYH (Decode Your Hub) iniciado com sucesso!`);
       console.log(`Endereço: ${servidor.url} (estritamente em 127.0.0.1)`);
       console.log(`Rotas disponíveis:`);
       console.log(`  - GET /health`);
@@ -229,12 +229,12 @@ Uso do StackAtlas CLI:
     return;
   }
 
-  console.error(`Comando desconhecido: "${comando}". Use "stackatlas --help" para ver as opções.`);
+  console.error(`Comando desconhecido: "${comando}". Use "dyh --help" para ver as opções.`);
   process.exit(1);
 }
 
 // Executa se invocado diretamente
-if (process.argv[1] && (process.argv[1].endsWith('cli.js') || process.argv[1].endsWith('stackatlas.js') || process.argv[1].endsWith('cli.ts'))) {
+if (process.argv[1] && (process.argv[1].endsWith('cli.js') || process.argv[1].endsWith('dyh.js') || process.argv[1].endsWith('cli.ts'))) {
   main().catch((err) => {
     console.error('Falha fatal:', err);
     process.exit(1);

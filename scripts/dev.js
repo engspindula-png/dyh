@@ -7,7 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, '..');
 
 console.log('='.repeat(70));
-console.log('INICIANDO STACKATLAS (BACK-END + FRONT-END)');
+console.log('INICIANDO DYH — DECODE YOUR HUB (BACK-END + FRONT-END)');
 console.log('='.repeat(70));
 
 // 1. Inicia o servidor Back-end HTTP na porta 4173 (127.0.0.1)
@@ -30,7 +30,7 @@ viteProcess.on('error', (err) => {
 });
 
 process.on('SIGINT', async () => {
-  console.log('\nEncerrando servidores do StackAtlas...');
+  console.log('\nEncerrando servidores do DYH...');
   await backend.fechar();
   viteProcess.kill();
   process.exit(0);

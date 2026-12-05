@@ -676,7 +676,7 @@ export const NeuralNetworkMap: React.FC<NeuralNetworkMapProps> = ({
               fontSize="9.5"
               fontWeight="600"
             >
-              CORE HUB
+              DYH HUB
             </text>
             <text
               x={0}
