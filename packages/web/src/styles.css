@@ -1045,6 +1045,12 @@ body {
   animation: fadeIn 0.2s ease-out;
 }
 
+.toast-banner.erro {
+  background-color: #7f1d1d;
+  border-color: #ef4444;
+  color: #fecaca;
+}
+
 /* Seletor de Modo de Visualização (Rede Neural vs Radial Clássico) */
 .view-mode-switcher {
   position: absolute;

@@ -289,6 +289,42 @@ export async function iniciarServidor(options: ServidorOptions = {}): Promise<Se
         return;
       }
 
+      // Rota GET /api/fichas/:nome/exportar-ia (DEVE vir antes de GET /api/fichas/:nome)
+      const matchExportarIa = pathname.match(/^\/api\/fichas\/([^/]+)\/exportar-ia$/);
+      if (req.method === 'GET' && matchExportarIa) {
+        let segmentoRaw = '';
+        try {
+          segmentoRaw = decodeURIComponent(matchExportarIa[1]).trim();
+        } catch {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ erro: 'Nome de ficha inválido.' }));
+          return;
+        }
+
+        const comExtensao = segmentoRaw.endsWith('.json') ? segmentoRaw : `${segmentoRaw}.json`;
+        // Higienização contra Path Traversal
+        const nomeArquivo = path.basename(comExtensao);
+        if (!nomeArquivo || nomeArquivo === '.json' || nomeArquivo !== comExtensao) {
+          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ erro: 'O arquivo solicitado deve ser um JSON válido.' }));
+          return;
+        }
+
+        const caminhoArquivo = path.join(dirFichas, nomeArquivo);
+        try {
+          const conteudo = await fs.readFile(caminhoArquivo, 'utf-8');
+          const ficha = JSON.parse(conteudo) as Ficha;
+          const markdown = gerarContextoIa(ficha);
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ markdown, nomeArquivo: 'CLAUDE.md' }));
+          return;
+        } catch {
+          res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ erro: `Ficha não encontrada: ${nomeArquivo}` }));
+          return;
+        }
+      }
+
       // Rota DELETE /api/fichas/:nome (apaga uma ficha e seu estado associado)
       if (req.method === 'DELETE' && pathname.startsWith('/api/fichas/')) {
         const nomeArquivoRaw = pathname.replace('/api/fichas/', '');
@@ -316,37 +352,6 @@ export async function iniciarServidor(options: ServidorOptions = {}): Promise<Se
 
           res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
           res.end(JSON.stringify({ sucesso: true, mensagem: `Ficha ${nomeArquivo} excluída com sucesso.` }));
-          return;
-        } catch {
-          res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
-          res.end(JSON.stringify({ erro: `Ficha não encontrada: ${nomeArquivo}` }));
-          return;
-        }
-      }
-
-      // Rota GET /api/fichas/:nome/exportar-ia (gera o guia CLAUDE.md da ficha sem gravar em disco)
-      if (
-        req.method === 'GET' &&
-        pathname.startsWith('/api/fichas/') &&
-        pathname.endsWith('/exportar-ia')
-      ) {
-        const segmentoNome = pathname.slice('/api/fichas/'.length, -'/exportar-ia'.length);
-        const nomeDecodificado = decodeURIComponent(segmentoNome);
-        // Higienização contra Path Traversal
-        const nomeArquivo = path.basename(nomeDecodificado);
-        if (!nomeArquivo.endsWith('.json')) {
-          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-          res.end(JSON.stringify({ erro: 'O arquivo solicitado deve ser um JSON válido.' }));
-          return;
-        }
-
-        const caminhoArquivo = path.join(dirFichas, nomeArquivo);
-        try {
-          const conteudo = await fs.readFile(caminhoArquivo, 'utf-8');
-          const ficha = JSON.parse(conteudo) as Ficha;
-          const markdown = gerarContextoIa(ficha);
-          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-          res.end(JSON.stringify({ markdown, nomeArquivo: 'CLAUDE.md' }));
           return;
         } catch {
           res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });

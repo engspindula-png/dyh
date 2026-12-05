@@ -60,13 +60,16 @@ export const App: React.FC = () => {
     }
   };
 
-  // Notificação toast
-  const [toastMensagem, setToastMensagem] = useState<string | null>(null);
+  // Notificação toast (sucesso ou erro)
+  const [toast, setToast] = useState<{ mensagem: string; tipo: 'sucesso' | 'erro' } | null>(null);
 
-  function exibirToast(msg: string) {
-    setToastMensagem(msg);
+  function exibirToast(msg: string, tipo?: 'sucesso' | 'erro') {
+    const tipoResolvido: 'sucesso' | 'erro' =
+      tipo ||
+      (/^(erro|falha|não foi possível)/i.test(msg.trim()) ? 'erro' : 'sucesso');
+    setToast({ mensagem: msg, tipo: tipoResolvido });
     setTimeout(() => {
-      setToastMensagem(null);
+      setToast(null);
     }, 4500);
   }
 
@@ -570,9 +573,12 @@ export const App: React.FC = () => {
       )}
 
       {/* Toast de Notificação */}
-      {toastMensagem && (
-        <div className="toast-banner">
-          <span>{toastMensagem}</span>
+      {toast && (
+        <div
+          className={`toast-banner ${toast.tipo === 'erro' ? 'erro' : 'sucesso'}`}
+          role={toast.tipo === 'erro' ? 'alert' : 'status'}
+        >
+          <span>{toast.mensagem}</span>
         </div>
       )}
     </>

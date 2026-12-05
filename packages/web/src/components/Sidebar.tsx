@@ -20,7 +20,7 @@ interface SidebarProps {
   testesEstado?: Record<string, ItemTesteResultado>;
   aoTestar?: (chaveAnthropic?: string) => Promise<void> | void;
   testando?: boolean;
-  aoNotificar?: (mensagem: string) => void;
+  aoNotificar?: (mensagem: string, tipo?: 'sucesso' | 'erro') => void;
 }
 
 const TOOLTIP_CONFIANCA =
@@ -91,13 +91,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
       if (copiado) {
         setGuiaIaCopiado(true);
         setTimeout(() => setGuiaIaCopiado(false), 2600);
-        aoNotificar?.('✓ Regras para IA (CLAUDE.md) copiadas para a área de transferência!');
+        aoNotificar?.('✓ Regras para IA (CLAUDE.md) copiadas para a área de transferência!', 'sucesso');
       } else {
-        aoNotificar?.('Não foi possível copiar automaticamente. Use o botão "Baixar .md".');
+        aoNotificar?.('Não foi possível copiar automaticamente. Use o botão "Baixar .md".', 'erro');
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Falha ao gerar guia CLAUDE.md';
-      aoNotificar?.(`Erro ao exportar guia para IA: ${msg}`);
+      aoNotificar?.(`Erro ao exportar guia para IA: ${msg}`, 'erro');
     } finally {
       setExportandoIa(false);
     }
@@ -117,10 +117,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      aoNotificar?.(`✓ Arquivo ${res.nomeArquivo || 'CLAUDE.md'} baixado com sucesso!`);
+      aoNotificar?.(`✓ Arquivo ${res.nomeArquivo || 'CLAUDE.md'} baixado com sucesso!`, 'sucesso');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Falha ao baixar CLAUDE.md';
-      aoNotificar?.(`Erro ao baixar guia para IA: ${msg}`);
+      aoNotificar?.(`Erro ao baixar guia para IA: ${msg}`, 'erro');
     } finally {
       setExportandoIa(false);
     }
