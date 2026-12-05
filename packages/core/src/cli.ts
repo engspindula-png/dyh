@@ -1,8 +1,10 @@
 #!/usr/bin/env node
+import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { resolverDiretorioCatalogo } from './catalogPath.js';
+import { ErroValidacaoSeguranca } from './pathSecurity.js';
 import { withClonedRepo } from './downloader.js';
 import { analyzeRepository } from './detector.js';
 import { readEnvAndConfigs } from './configReader.js';
@@ -72,6 +74,21 @@ export async function executarAnalise(
     );
   } else {
     const caminhoAbsoluto = path.resolve(alvo);
+    let stats: fs.Stats;
+    try {
+      stats = fs.statSync(caminhoAbsoluto);
+    } catch {
+      throw new ErroValidacaoSeguranca(
+        'O caminho local informado não foi encontrado.',
+        400
+      );
+    }
+    if (!stats.isDirectory()) {
+      throw new ErroValidacaoSeguranca(
+        'O caminho local informado precisa ser uma pasta (diretório) válida.',
+        400
+      );
+    }
     console.log(`\n▶ Analisando diretório local: ${caminhoAbsoluto}`);
     const { commit, branch } = await obterGitInfoLocal(caminhoAbsoluto);
     return await processarAnalise(caminhoAbsoluto, alvo, commit, branch, resolvedCatalog, visibilidade);

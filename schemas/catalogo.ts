@@ -1,8 +1,15 @@
 import { z } from 'zod';
 
+const UrlHttpsSchema = z
+  .string()
+  .url()
+  .refine((u) => u.startsWith('https://'), {
+    message: 'A URL deve utilizar o protocolo seguro https://',
+  });
+
 export const RegraTesteCatalogoSchema = z.object({
   metodo: z.enum(['GET', 'POST', 'HEAD']).optional().default('GET'),
-  url: z.string().url(),
+  url: UrlHttpsSchema,
   headers: z.record(z.string()).optional(),
   dominiosPermitidos: z.array(z.string()).optional().default([]),
   regra: z.string().optional(),
@@ -35,14 +42,14 @@ export const EntradaCatalogoSchema = z.object({
   nome: z.string().min(1),
   categoria: z.string().min(1),
   subcategoria: z.string().min(1),
-  site: z.string().url(),
-  cadastro: z.string().url(),
+  site: UrlHttpsSchema,
+  cadastro: UrlHttpsSchema,
   icone: z.string().min(1),
   sinais: SinaisCatalogoSchema,
   teste: TesteCatalogoSchema.optional(),
   alternativas: z.array(z.string()).optional().default([]),
   verificadoEm: z.string().min(4),
-  fontes: z.array(z.string().url()).min(1),
+  fontes: z.array(UrlHttpsSchema).min(1),
 });
 
 export type EntradaCatalogoValidada = z.infer<typeof EntradaCatalogoSchema>;

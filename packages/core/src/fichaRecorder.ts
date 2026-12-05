@@ -101,6 +101,8 @@ export function verificarSegurancaFicha(fichaJson: string, valoresProibidos: str
     /eyJ[A-Za-z0-9-_]{10,}\.eyJ[A-Za-z0-9-_]{10,}/, // JWT Tokens
     /sk_live_[0-9a-zA-Z]{20,}/,                      // Stripe Live Secret
     /sk_test_[0-9a-zA-Z]{20,}/,                      // Stripe Test Secret
+    /sk-ant-[0-9a-zA-Z_-]{10,}/,                     // Anthropic API Key
+    /sk-proj-[0-9a-zA-Z_-]{10,}/,                    // OpenAI Project API Key
     /sbp_[a-f0-9]{30,}/,                             // Supabase Access Token
     /ghp_[0-9a-zA-Z]{30,}/,                          // GitHub Personal Access Token
   ];

@@ -1,8 +1,11 @@
+import dns from 'node:dns/promises';
 import fs from 'node:fs/promises';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { carregarCatalogo, type EntradaCatalogo } from './matcher.js';
 import { resolverDiretorioCatalogo } from './catalogPath.js';
+import { resolverArquivoSeguro } from './pathSecurity.js';
 
 export type NivelTeste = 1 | 2 | 3;
 export type ResultadoTesteStatus =
@@ -38,23 +41,117 @@ function ehStatusRedirecionamento(status: number): boolean {
 }
 
 /**
- * Valida se um domínio de destino é permitido pelo catálogo (Seção 7.2).
+ * Valida se um domínio de destino é permitido pelo catálogo e exige estritamente HTTPS (Seção 7.2).
  */
 export function validarDominioPermitido(urlAlvo: string, dominiosPermitidos: string[]): boolean {
   try {
     const parsed = new URL(urlAlvo);
+    if (parsed.protocol !== 'https:') {
+      return false;
+    }
     const hostAlvo = parsed.hostname.toLowerCase();
 
     return dominiosPermitidos.some((d) => {
       const dLimpo = d.toLowerCase();
       if (dLimpo.startsWith('*.')) {
         const sufixo = dLimpo.slice(2);
-        return hostAlvo.endsWith(sufixo);
+        return hostAlvo === sufixo || hostAlvo.endsWith(`.${sufixo}`);
       }
       return hostAlvo === dLimpo || hostAlvo.endsWith(`.${dLimpo}`);
     });
   } catch {
     return false;
+  }
+}
+
+/**
+ * Verifica se um endereço IP (IPv4 ou IPv6) é público e seguro (bloqueia loopback,
+ * redes privadas RFC1918, link-local / cloud metadata 169.254.x.x, CGNAT e multicast).
+ */
+export function ehIpPublicoSeguro(ip: string): boolean {
+  const limpo = ip.trim().toLowerCase();
+  const versao = net.isIP(limpo);
+
+  if (versao === 4) {
+    const partes = limpo.split('.').map(Number);
+    if (partes.length !== 4 || partes.some((n) => Number.isNaN(n) || n < 0 || n > 255)) {
+      return false;
+    }
+    const [a, b] = partes;
+    if (a === 0) return false; // 0.0.0.0/8
+    if (a === 10) return false; // 10.0.0.0/8
+    if (a === 100 && b >= 64 && b <= 127) return false; // 100.64.0.0/10 (CGNAT)
+    if (a === 127) return false; // 127.0.0.0/8 (loopback)
+    if (a === 169 && b === 254) return false; // 169.254.0.0/16 (link-local / metadata)
+    if (a === 172 && b >= 16 && b <= 31) return false; // 172.16.0.0/12
+    if (a === 192 && b === 168) return false; // 192.168.0.0/16
+    if (a === 198 && (b === 18 || b === 19)) return false; // 198.18.0.0/15 (benchmark)
+    if (a >= 224) return false; // Multicast / reservado
+    return true;
+  }
+
+  if (versao === 6) {
+    if (limpo === '::' || limpo === '::1') return false;
+    // IPv4 mapeado em IPv6 (ex: ::ffff:127.0.0.1)
+    if (limpo.startsWith('::ffff:')) {
+      const ipv4Mapeado = limpo.slice('::ffff:'.length);
+      if (net.isIP(ipv4Mapeado) === 4) {
+        return ehIpPublicoSeguro(ipv4Mapeado);
+      }
+      return false;
+    }
+    // Unique local (fc00::/7 -> fc.. ou fd..), link-local (fe80::/10), multicast (ff00::/8)
+    const primeiroGrupo = limpo.split(':')[0] || '';
+    if (
+      primeiroGrupo.startsWith('fc') ||
+      primeiroGrupo.startsWith('fd') ||
+      primeiroGrupo.startsWith('fe8') ||
+      primeiroGrupo.startsWith('fe9') ||
+      primeiroGrupo.startsWith('fea') ||
+      primeiroGrupo.startsWith('feb') ||
+      primeiroGrupo.startsWith('ff')
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Valida protocolo HTTPS, lista de domínios permitidos e resolve DNS para bloquear SSRF em IPs privados.
+ */
+async function validarDestinoRedeSeguro(
+  urlAlvo: string,
+  dominiosPermitidos: string[]
+): Promise<{ ok: boolean; motivo?: string }> {
+  if (!validarDominioPermitido(urlAlvo, dominiosPermitidos)) {
+    return { ok: false, motivo: 'Domínio ou protocolo não permitido no catálogo' };
+  }
+
+  try {
+    const parsed = new URL(urlAlvo);
+    if (net.isIP(parsed.hostname)) {
+      return ehIpPublicoSeguro(parsed.hostname)
+        ? { ok: true }
+        : { ok: false, motivo: 'Endereço IP interno ou privado bloqueado' };
+    }
+
+    const enderecos = await dns.lookup(parsed.hostname, { all: true });
+    if (!enderecos || enderecos.length === 0) {
+      return { ok: false, motivo: 'Falha ao resolver DNS do destino' };
+    }
+
+    for (const entry of enderecos) {
+      if (!ehIpPublicoSeguro(entry.address)) {
+        return { ok: false, motivo: 'Destino resolve para endereço IP interno ou privado (bloqueado)' };
+      }
+    }
+
+    return { ok: true };
+  } catch {
+    return { ok: false, motivo: 'Falha de rede ou DNS' };
   }
 }
 
@@ -120,15 +217,16 @@ export async function executarTesteNivel2(
     dominiosPermitidos.push(...servico.sinais.hosts);
   }
 
-  // Segurança (Seção 7.2): Só domínios declarados no catálogo
-  if (!validarDominioPermitido(urlAlvo, dominiosPermitidos)) {
+  // Segurança (Seção 7.2): Só domínios HTTPS declarados no catálogo + bloqueio de IPs privados (SSRF)
+  const validacaoInicial = await validarDestinoRedeSeguro(urlAlvo, dominiosPermitidos);
+  if (!validacaoInicial.ok) {
     return {
       servicoId: servico.id,
       servicoNome: servico.nome,
       nivel: 2,
-      resultado: 'erro',
+      resultado: validacaoInicial.motivo === 'Falha de rede ou DNS' ? 'sem_alcance' : 'erro',
       data: agora,
-      detalhe: 'Domínio não declarado ou não permitido no catálogo',
+      detalhe: validacaoInicial.motivo || 'Domínio não declarado ou não permitido no catálogo',
     };
   }
 
@@ -174,15 +272,16 @@ export async function executarTesteNivel2(
           };
         }
 
-        // Segurança (Seção 7.2): Recusar redirecionamento para outro domínio fora do catálogo
-        if (!validarDominioPermitido(proximaUrl, dominiosPermitidos)) {
+        // Segurança (Seção 7.2): Recusar redirecionamento para outro domínio ou IP privado
+        const validacaoSalto = await validarDestinoRedeSeguro(proximaUrl, dominiosPermitidos);
+        if (!validacaoSalto.ok) {
           return {
             servicoId: servico.id,
             servicoNome: servico.nome,
             nivel: 2,
             resultado: 'erro',
             data: agora,
-            detalhe: 'Redirecionamento bloqueado para domínio não permitido no catálogo',
+            detalhe: 'Redirecionamento bloqueado para destino não permitido no catálogo',
           };
         }
 
@@ -302,15 +401,16 @@ export async function executarTesteNivel3(
     const urlAlvo = 'https://api.anthropic.com/v1/models';
     const dominiosPermitidos = ['api.anthropic.com'];
 
-    // Segurança (Seção 7.2): Validar domínio
-    if (!validarDominioPermitido(urlAlvo, dominiosPermitidos)) {
+    // Segurança (Seção 7.2): Validar domínio HTTPS e IPs públicos (anti-SSRF)
+    const validacaoEndpoint = await validarDestinoRedeSeguro(urlAlvo, dominiosPermitidos);
+    if (!validacaoEndpoint.ok) {
       return {
         servicoId: servico.id,
         servicoNome: servico.nome,
         nivel: 3,
-        resultado: 'erro',
+        resultado: validacaoEndpoint.motivo === 'Falha de rede ou DNS' ? 'sem_alcance' : 'erro',
         data: agora,
-        detalhe: 'Domínio do endpoint não autorizado pelo catálogo',
+        detalhe: validacaoEndpoint.motivo || 'Domínio do endpoint não autorizado pelo catálogo',
       };
     }
 
@@ -470,8 +570,13 @@ export async function gravarEstadoLocal(
   const dir = dirEstado || obterDiretorioEstadoPadrao();
   await fs.mkdir(dir, { recursive: true });
 
-  const chaveLimpa = chaveFicha.replace(/\.json$/, '');
-  const caminhoArquivo = path.join(dir, `${chaveLimpa}.json`);
+  const { nomeArquivo, caminhoCompleto: caminhoArquivo } = resolverArquivoSeguro(
+    dir,
+    chaveFicha,
+    true,
+    true
+  );
+  const chaveLimpa = nomeArquivo.replace(/\.json$/, '');
 
   // Lê estado existente se houver
   let estadoExistente: EstadoLocalArquivo = {
@@ -530,8 +635,12 @@ export async function lerEstadoLocal(
   dirEstado?: string
 ): Promise<EstadoLocalArquivo | null> {
   const dir = dirEstado || obterDiretorioEstadoPadrao();
-  const chaveLimpa = chaveFicha.replace(/\.json$/, '');
-  const caminhoArquivo = path.join(dir, `${chaveLimpa}.json`);
+  const { caminhoCompleto: caminhoArquivo } = resolverArquivoSeguro(
+    dir,
+    chaveFicha,
+    true,
+    true
+  );
 
   try {
     const conteudo = await fs.readFile(caminhoArquivo, 'utf-8');

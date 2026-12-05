@@ -9,10 +9,62 @@ import {
   testarServico,
   gravarEstadoLocal,
   lerEstadoLocal,
+  obterDiretorioEstadoPadrao,
   type SolicitacaoTesteItem,
   type ItemTesteResultado,
 } from './tester.js';
+import { ErroValidacaoSeguranca, resolverArquivoSeguro } from './pathSecurity.js';
 import type { Ficha } from '../../../schemas/ficha.js';
+
+const LIMITE_CORPO_BYTES = 1_048_576; // 1 MB
+
+function sanitizarErroPublico(mensagem: string, fallback: string): string {
+  if (!mensagem) return fallback;
+  // Remove caminhos absolutos do sistema operacional (Windows/POSIX) antes de responder ao cliente
+  const semCaminhos = mensagem
+    .replace(/[A-Za-z]:\\[^\s'"`,;)]+/g, '<caminho>')
+    .replace(/\/(?:Users|home|tmp|var|etc|opt|mnt)\/[^\s'"`,;)]+/g, '<caminho>');
+  return semCaminhos.length > 260 ? `${semCaminhos.slice(0, 257)}...` : semCaminhos;
+}
+
+async function lerCorpoJson<T>(
+  req: http.IncomingMessage,
+  limiteBytes = LIMITE_CORPO_BYTES
+): Promise<T> {
+  const contentType = (req.headers['content-type'] || '').toLowerCase();
+  if (!contentType.includes('application/json')) {
+    throw new ErroValidacaoSeguranca(
+      'Cabeçalho Content-Type deve ser application/json.',
+      415
+    );
+  }
+
+  const chunks: Buffer[] = [];
+  let totalBytes = 0;
+
+  for await (const chunk of req) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    totalBytes += buf.length;
+    if (totalBytes > limiteBytes) {
+      throw new ErroValidacaoSeguranca(
+        'Corpo da requisição excede o limite permitido de 1 MB.',
+        413
+      );
+    }
+    chunks.push(buf);
+  }
+
+  const raw = Buffer.concat(chunks).toString('utf-8').trim();
+  if (!raw) {
+    return {} as T;
+  }
+
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    throw new ErroValidacaoSeguranca('JSON inválido no corpo da requisição.', 400);
+  }
+}
 
 export interface ResumoFichaSalva {
   arquivo: string;
@@ -98,6 +150,11 @@ export async function iniciarServidor(options: ServidorOptions = {}): Promise<Se
   const ORIGEM_LOCAL_REGEX = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i;
 
   const server = http.createServer(async (req, res) => {
+    // Cabeçalhos defensivos padrão em todas as respostas
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Cache-Control', 'no-store');
+
     // Segurança (Seção 8.2): CORS restrito apenas a origens locais (http://127.0.0.1:* e http://localhost:*)
     const origin = req.headers.origin;
     res.setHeader('Vary', 'Origin');
@@ -126,19 +183,11 @@ export async function iniciarServidor(options: ServidorOptions = {}): Promise<Se
     try {
       // Rota POST /api/analisar (Executa análise de repositório sob demanda)
       if (req.method === 'POST' && pathname === '/api/analisar') {
-        let corpoRaw = '';
-        for await (const chunk of req) {
-          corpoRaw += chunk;
-        }
-
-        let payload: { urlOuCaminho?: string; token?: string; timeoutMs?: number } = {};
-        try {
-          payload = corpoRaw ? JSON.parse(corpoRaw) : {};
-        } catch {
-          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-          res.end(JSON.stringify({ erro: 'JSON inválido no corpo da requisição.' }));
-          return;
-        }
+        const payload = await lerCorpoJson<{
+          urlOuCaminho?: string;
+          token?: string;
+          timeoutMs?: number;
+        }>(req);
 
         const urlOuCaminho = (payload.urlOuCaminho || '').trim();
         if (!urlOuCaminho) {
@@ -173,28 +222,36 @@ export async function iniciarServidor(options: ServidorOptions = {}): Promise<Se
           );
           return;
         } catch (err: unknown) {
+          if (err instanceof ErroValidacaoSeguranca) {
+            res.writeHead(err.statusCode, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ erro: err.message }));
+            return;
+          }
           const msg = err instanceof Error ? err.message : 'Falha ao processar análise do repositório.';
           console.error('[POST /api/analisar] Erro na análise:', msg);
           res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
-          res.end(JSON.stringify({ erro: msg }));
+          res.end(
+            JSON.stringify({
+              erro: sanitizarErroPublico(msg, 'Falha ao processar análise do repositório.'),
+            })
+          );
           return;
         }
       }
 
       // Rota POST /api/testar (Executa testes de conexão conforme Seção 7)
       if (req.method === 'POST' && pathname === '/api/testar') {
-        let corpoRaw = '';
-        for await (const chunk of req) {
-          corpoRaw += chunk;
-        }
+        const payload = await lerCorpoJson<{
+          servicos?: SolicitacaoTesteItem[];
+          servicoId?: string;
+          nivel?: 1 | 2 | 3;
+          valorChave?: string;
+          chaveFicha?: string;
+        }>(req);
 
-        let payload: { servicos?: SolicitacaoTesteItem[]; servicoId?: string; nivel?: 1 | 2 | 3; valorChave?: string; chaveFicha?: string } = {};
-        try {
-          payload = corpoRaw ? JSON.parse(corpoRaw) : {};
-        } catch {
-          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-          res.end(JSON.stringify({ erro: 'JSON inválido no corpo da requisição.' }));
-          return;
+        // Valida chaveFicha ANTES de executar testes ou gravar em disco (anti-Path Traversal)
+        if (payload.chaveFicha !== undefined && payload.chaveFicha !== '') {
+          resolverArquivoSeguro(obterDiretorioEstadoPadrao(), payload.chaveFicha, true, true);
         }
 
         // Permite enviar um único serviço ou lista de serviços
@@ -228,13 +285,18 @@ export async function iniciarServidor(options: ServidorOptions = {}): Promise<Se
 
       // Rota GET /api/estado/:chave (consulta estado salvo dos testes da ficha)
       if (req.method === 'GET' && pathname.startsWith('/api/estado/')) {
-        const chaveRaw = pathname.replace('/api/estado/', '');
-        const chave = path.basename(chaveRaw);
-        const estado = await lerEstadoLocal(chave);
+        const chaveRaw = pathname.slice('/api/estado/'.length);
+        const { nomeArquivo } = resolverArquivoSeguro(
+          obterDiretorioEstadoPadrao(),
+          chaveRaw,
+          true,
+          true
+        );
+        const estado = await lerEstadoLocal(nomeArquivo);
 
         if (!estado) {
           res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
-          res.end(JSON.stringify({ erro: `Nenhum estado registrado para a ficha: ${chave}` }));
+          res.end(JSON.stringify({ erro: `Nenhum estado registrado para a ficha: ${nomeArquivo}` }));
           return;
         }
 
@@ -292,25 +354,13 @@ export async function iniciarServidor(options: ServidorOptions = {}): Promise<Se
       // Rota GET /api/fichas/:nome/exportar-ia (DEVE vir antes de GET /api/fichas/:nome)
       const matchExportarIa = pathname.match(/^\/api\/fichas\/([^/]+)\/exportar-ia$/);
       if (req.method === 'GET' && matchExportarIa) {
-        let segmentoRaw = '';
-        try {
-          segmentoRaw = decodeURIComponent(matchExportarIa[1]).trim();
-        } catch {
-          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-          res.end(JSON.stringify({ erro: 'Nome de ficha inválido.' }));
-          return;
-        }
+        const { nomeArquivo, caminhoCompleto: caminhoArquivo } = resolverArquivoSeguro(
+          dirFichas,
+          matchExportarIa[1],
+          true,
+          true
+        );
 
-        const comExtensao = segmentoRaw.endsWith('.json') ? segmentoRaw : `${segmentoRaw}.json`;
-        // Higienização contra Path Traversal
-        const nomeArquivo = path.basename(comExtensao);
-        if (!nomeArquivo || nomeArquivo === '.json' || nomeArquivo !== comExtensao) {
-          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-          res.end(JSON.stringify({ erro: 'O arquivo solicitado deve ser um JSON válido.' }));
-          return;
-        }
-
-        const caminhoArquivo = path.join(dirFichas, nomeArquivo);
         try {
           const conteudo = await fs.readFile(caminhoArquivo, 'utf-8');
           const ficha = JSON.parse(conteudo) as Ficha;
@@ -327,22 +377,26 @@ export async function iniciarServidor(options: ServidorOptions = {}): Promise<Se
 
       // Rota DELETE /api/fichas/:nome (apaga uma ficha e seu estado associado)
       if (req.method === 'DELETE' && pathname.startsWith('/api/fichas/')) {
-        const nomeArquivoRaw = pathname.replace('/api/fichas/', '');
-        const nomeArquivo = path.basename(nomeArquivoRaw);
-        if (!nomeArquivo.endsWith('.json')) {
-          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-          res.end(JSON.stringify({ erro: 'O arquivo informado deve ser um JSON válido.' }));
-          return;
-        }
+        const nomeArquivoRaw = pathname.slice('/api/fichas/'.length);
+        const { nomeArquivo, caminhoCompleto: caminhoArquivo } = resolverArquivoSeguro(
+          dirFichas,
+          nomeArquivoRaw,
+          true,
+          false
+        );
 
-        const caminhoArquivo = path.join(dirFichas, nomeArquivo);
         try {
           await fs.unlink(caminhoArquivo);
           console.log(`[DELETE /api/fichas] Ficha excluída: ${caminhoArquivo}`);
 
           // Se houver arquivo de estado correspondente em ~/.stackatlas/estado/, remove também
           const dirEstado = path.join(path.dirname(dirFichas), 'estado');
-          const caminhoEstado = path.join(dirEstado, nomeArquivo);
+          const { caminhoCompleto: caminhoEstado } = resolverArquivoSeguro(
+            dirEstado,
+            nomeArquivo,
+            true,
+            false
+          );
           try {
             await fs.unlink(caminhoEstado);
             console.log(`[DELETE /api/fichas] Estado associado excluído: ${caminhoEstado}`);
@@ -362,16 +416,14 @@ export async function iniciarServidor(options: ServidorOptions = {}): Promise<Se
 
       // Rota GET /api/fichas/:nome (busca uma ficha específica pelo nome do arquivo)
       if (req.method === 'GET' && pathname.startsWith('/api/fichas/')) {
-        const nomeArquivoRaw = pathname.replace('/api/fichas/', '');
-        // Higienização contra Path Traversal
-        const nomeArquivo = path.basename(nomeArquivoRaw);
-        if (!nomeArquivo.endsWith('.json')) {
-          res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-          res.end(JSON.stringify({ erro: 'O arquivo solicitado deve ser um JSON válido.' }));
-          return;
-        }
+        const nomeArquivoRaw = pathname.slice('/api/fichas/'.length);
+        const { nomeArquivo, caminhoCompleto: caminhoArquivo } = resolverArquivoSeguro(
+          dirFichas,
+          nomeArquivoRaw,
+          true,
+          false
+        );
 
-        const caminhoArquivo = path.join(dirFichas, nomeArquivo);
         try {
           const conteudo = await fs.readFile(caminhoArquivo, 'utf-8');
           res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -402,10 +454,14 @@ export async function iniciarServidor(options: ServidorOptions = {}): Promise<Se
         })
       );
     } catch (err: unknown) {
-      console.error('[Servidor StackAtlas] Erro na requisição:', err);
+      if (err instanceof ErroValidacaoSeguranca) {
+        res.writeHead(err.statusCode, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ erro: err.message }));
+        return;
+      }
+      console.error('[Servidor StackAtlas] Erro interno na requisição:', err);
       res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
-      const mensagem = err instanceof Error ? err.message : 'Erro interno do servidor';
-      res.end(JSON.stringify({ erro: mensagem }));
+      res.end(JSON.stringify({ erro: 'Erro interno ao processar a requisição.' }));
     }
   });
 

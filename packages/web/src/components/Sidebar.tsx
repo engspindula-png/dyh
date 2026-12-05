@@ -30,6 +30,22 @@ const TOOLTIP_VARIAVEIS =
 const TOOLTIP_MODULOS =
   'Pastas, pacotes e bibliotecas internas que fazem parte do código deste repositório (fora dos serviços externos em nuvem).';
 
+/**
+ * Permite apenas links externos com protocolo http: ou https: (previne javascript: XSS).
+ */
+function sanitizarUrlExterna(url?: string | null): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 async function copiarTextoClipboard(texto: string): Promise<boolean> {
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -150,8 +166,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       catalogo
     );
 
-    const linkCadastro = entradaCat?.cadastro || entradaCat?.site || 'https://github.com';
-    const linkSite = entradaCat?.site;
+    const linkSite = sanitizarUrlExterna(entradaCat?.site);
+    const linkCadastro = sanitizarUrlExterna(entradaCat?.cadastro) || linkSite || 'https://github.com';
 
     return (
       <aside className="sidebar" aria-label="Painel de detalhes do serviço focado">
