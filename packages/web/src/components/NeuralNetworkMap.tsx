@@ -87,6 +87,7 @@ export const NeuralNetworkMap: React.FC<NeuralNetworkMapProps> = ({
   const [pulsosAtivos, setPulsosAtivos] = useState<boolean>(true);
   const [expandedModuleIds, setExpandedModuleIds] = useState<Set<string>>(() => new Set());
   const [showAllTechsIds, setShowAllTechsIds] = useState<Set<string>>(() => new Set());
+  const [avisoSemServicosFechado, setAvisoSemServicosFechado] = useState<boolean>(false);
   const [isPanning, setIsPanning] = useState<boolean>(false);
   const [camera, setCamera] = useState<CameraState>({ x: 0, y: 0, scale: 0.9 });
 
@@ -97,6 +98,7 @@ export const NeuralNetworkMap: React.FC<NeuralNetworkMapProps> = ({
     setShowAllTechsIds(new Set());
     setConexaoAtiva(null);
     setHoveredNodeId(null);
+    setAvisoSemServicosFechado(false);
   }, [fichaKey]);
 
   const layout = useMemo(
@@ -274,16 +276,27 @@ export const NeuralNetworkMap: React.FC<NeuralNetworkMapProps> = ({
   return (
     <div ref={containerRef} className="neural-map-wrapper">
       {/* Aviso quando não há serviços catalogados */}
-      {layout.serviceNodes.length === 0 && (
-        <div className="neural-empty-banner">
-          <span>ℹ️</span>
-          <span>
-            {ficha.naoIdentificados && ficha.naoIdentificados.length > 0
-              ? `${ficha.naoIdentificados.length} tecnologias locais detectadas. Clique em um módulo à esquerda para expandir os pacotes inline.`
-              : 'Nenhum serviço externo catalogado identificado neste repositório.'}
-          </span>
-        </div>
-      )}
+      {layout.serviceNodes.length === 0 &&
+        expandedModuleIds.size === 0 &&
+        !avisoSemServicosFechado && (
+          <div className="map-empty-banner above-controls" role="status">
+            <span className="map-empty-banner-icon" aria-hidden="true">ℹ️</span>
+            <span className="map-empty-banner-text">
+              {ficha.naoIdentificados && ficha.naoIdentificados.length > 0
+                ? `${ficha.naoIdentificados.length} tecnologias locais detectadas. Clique em um módulo à esquerda para expandir os pacotes inline.`
+                : 'Nenhum serviço externo catalogado identificado neste repositório.'}
+            </span>
+            <button
+              type="button"
+              className="map-empty-banner-close"
+              onClick={() => setAvisoSemServicosFechado(true)}
+              aria-label="Fechar aviso"
+              title="Fechar aviso"
+            >
+              &times;
+            </button>
+          </div>
+        )}
 
       {/* Canvas SVG com Pan & Zoom nativos */}
       <svg

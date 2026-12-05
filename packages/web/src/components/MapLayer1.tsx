@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { Ficha, ServicoFicha, EntradaCatalogoInfo, ConexaoDetalheInfo } from '../types.js';
 import { obterIconeServico } from '../utils/icons.js';
 import {
@@ -33,6 +33,12 @@ export const MapLayer1: React.FC<MapLayer1Props> = ({
   const [conexaoAtiva, setConexaoAtiva] = useState<ConexaoDetalheInfo | null>(null);
   const [modalModulosAberto, setModalModulosAberto] = useState<boolean>(false);
   const [isExpandedLayout, setIsExpandedLayout] = useState<boolean>(false);
+  const [avisoSemServicosFechado, setAvisoSemServicosFechado] = useState<boolean>(false);
+
+  const fichaKey = `${ficha.repo.url}::${ficha.repo.commit}`;
+  useEffect(() => {
+    setAvisoSemServicosFechado(false);
+  }, [fichaKey]);
 
   const cx = 450;
   const cy = 300;
@@ -97,33 +103,23 @@ export const MapLayer1: React.FC<MapLayer1Props> = ({
         </div>
       )}
 
-      {servicosVisiveis.length === 0 && (
-        <div
-          style={{
-            position: 'absolute',
-            top: '16px',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            backgroundColor: 'rgba(17, 24, 39, 0.95)',
-            border: '1px solid #374151',
-            borderRadius: '8px',
-            padding: '8px 16px',
-            fontSize: '12px',
-            color: '#cbd5e1',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            zIndex: 10,
-            boxShadow: '0 4px 12px rgba(0,0,0,0.4)',
-            pointerEvents: 'none',
-          }}
-        >
-          <span>ℹ️</span>
-          <span>
+      {servicosVisiveis.length === 0 && !isExpandedLayout && !avisoSemServicosFechado && (
+        <div className="map-empty-banner" role="status">
+          <span className="map-empty-banner-icon" aria-hidden="true">ℹ️</span>
+          <span className="map-empty-banner-text">
             {ficha.naoIdentificados && ficha.naoIdentificados.length > 0
               ? `${ficha.naoIdentificados.length} tecnologias detectadas (clique em "Expandir Módulos Internos" para ver os nós). Nenhum serviço SaaS/PaaS catalogado na v1.`
               : 'Nenhum serviço ou dependência externa catalogada identificado neste projeto.'}
           </span>
+          <button
+            type="button"
+            className="map-empty-banner-close"
+            onClick={() => setAvisoSemServicosFechado(true)}
+            aria-label="Fechar aviso"
+            title="Fechar aviso"
+          >
+            &times;
+          </button>
         </div>
       )}
       <svg
